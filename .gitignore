@@ -54,7 +54,6 @@ dist/
 # Non-Android / local backup directories
 backend/
 web/
-docs/
 ios/
 ios-legacy/
 ios-legacy-web/

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
@@ -32,7 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -100,21 +102,19 @@ internal fun AndroidLyricsShareSheet(
         ) {
             Text(
                 text = stringResource(R.string.lyrics_share_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Light),
+                color = Color.White.copy(alpha = 0.72f),
                 textAlign = TextAlign.Start,
                 modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
             )
 
             val bitmap = image
-            // The card is only as tall as its lines, so the frame follows it:
-            // a strip comes out wide, a full verse narrow, both about the same
-            // height on screen rather than a fixed box with bands to spare.
             val ratio = bitmap?.let { it.width.toFloat() / it.height } ?: (9f / 16f)
             val preview = Modifier
                 .fillMaxWidth((0.72f * ratio).coerceIn(0.36f, 0.92f))
                 .aspectRatio(ratio)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RectangleShape)
+                .border(1.5.dp, Color.White.copy(alpha = 0.25f), RectangleShape)
             if (bitmap == null) {
                 Box(
                     modifier = preview

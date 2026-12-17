@@ -5,7 +5,6 @@ import com.music.bitchord.ui.AppUi
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.DrawableResource
-import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -54,7 +53,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import com.music.bitchord.ui.theme.ZunePink
 import com.music.bitchord.ui.theme.metroTilt
-import com.music.bitchord.ui.theme.metroTurnstileEnter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.sp
@@ -276,7 +274,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
 ) {
     shelves.forEachIndexed { index, shelf ->
         item(key = shelf.title + index) {
-            Box(Modifier.metroTurnstileEnter(index = index.coerceAtMost(8), triggerKey = shelf.title)) {
+            Box {
                 val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
                 if (index == 0 && shelf.title.equals(RECENTS_TITLE, ignoreCase = true)) {
                     RecentShelf(

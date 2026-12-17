@@ -185,8 +185,10 @@ import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.PLAYER_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.playback.BACK_RESTARTS_AFTER_MS
+import com.music.bitchord.ui.theme.LocalMetroAnimationScale
 import com.music.bitchord.ui.theme.MetroExpoOut
 import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroDuration
 import com.music.bitchord.ui.theme.metroTilt
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
@@ -359,7 +361,7 @@ private val LANDSCAPE_PLAYER_MIN_WIDTH = 560.dp
  * three settled poses, never a blend of two.
  */
 private const val ARTWORK_EXPANDED_SCALE = 1f
-private const val ARTWORK_PAUSE_SHRINK_SCALE = 0.88f
+private const val ARTWORK_PAUSE_SHRINK_SCALE = 1f
 private const val ARTWORK_DRAG_SHRINK_SCALE = 0.94f
 
 /**
@@ -780,9 +782,10 @@ fun NowPlayingScreen(
     // every surface below reads the same value rather than each triggering
     // its own extraction.
     val remoteArt = rememberRemoteArtworkUrl(song)
-    // The player is a separate overlay from the page behind it, so the chosen
-    // app background has to be used as this screen's own backdrop source.
-    val playerBackgroundArt = customBackgroundUri?.takeIf(String::isNotBlank) ?: remoteArt
+    // Now Playing always keeps the track's own album artwork backdrop regardless of app wallpaper.
+    val playerBackgroundArt = remoteArt
+    @Suppress("UNUSED_VARIABLE")
+    val ignoredCustomBackgroundUri = customBackgroundUri
     // This is produced by the palette's existing 128 px decode and cache. It
     // samples the upper band rather than the whole sleeve because that is what
     // lies beneath the status bar when the player expands to full bleed.
@@ -918,11 +921,12 @@ fun NowPlayingScreen(
     var lyricsOpen by remember {
         mutableStateOf(restoredPlayerScreen == LastPlayerScreen.LYRICS)
     }
+    val animScale = LocalMetroAnimationScale.current
     val navigateToPortraitPage: (Int) -> Unit = { target ->
         pagerScope.launch {
             playerPagerState.animateScrollToPage(
                 target.coerceIn(0, 2),
-                animationSpec = tween(durationMillis = 260, easing = MetroExpoOut),
+                animationSpec = tween(durationMillis = metroDuration(340, animScale), easing = MetroExpoOut),
             )
         }
     }
@@ -1384,7 +1388,7 @@ fun NowPlayingScreen(
     // selected the legacy backdrop for ordinary artwork.
     val artMesh = if (legacyMesh && !canvasFirstPortrait) null else
         key(song.videoId, playerBackgroundArt) {
-            rememberArtworkMesh(playerBackgroundArt, if (customBackgroundUri == null) canvasFrame else null, ART_PX)
+            rememberArtworkMesh(playerBackgroundArt, canvasFrame, ART_PX)
         }
     // Whether the banner is the presentation at all: full-bleed is on, and there
     // is something to blow out. The collapse is deliberately *not* part of this:
@@ -1853,11 +1857,11 @@ fun NowPlayingScreen(
                         else -> PlayerPane.Main
                     },
                     background = { backgroundModifier ->
-                        val landscapeHasCover = customBackgroundUri?.isNotBlank() == true || remoteArt != null
+                        val landscapeHasCover = remoteArt != null
                         Box(backgroundModifier.hazeSource(playerHaze).background(Color.Black)) {
                             if (landscapeHasCover) {
                                 AsyncImage(
-                                    model = customBackgroundUri?.takeIf(String::isNotBlank) ?: art.request,
+                                    model = art.request,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
@@ -2121,7 +2125,7 @@ fun NowPlayingScreen(
             }
         } else {
             val portraitArtPausedScale by animateFloatAsState(
-                targetValue = if (isPlaying) 1f else 0.90f,
+                targetValue = 1f,
                 animationSpec = tween(durationMillis = ARTWORK_SCALE_DURATION_MS, easing = ArtworkScaleEasing),
                 label = "portraitArtPausedScale",
             )
@@ -2167,10 +2171,10 @@ fun NowPlayingScreen(
                     .then(dockHost)
                     .background(Color.Black),
             ) {
-                val hasCoverArt = customBackgroundUri?.isNotBlank() == true || remoteArt != null
+                val hasCoverArt = remoteArt != null
                 if (hasCoverArt) {
                     AsyncImage(
-                        model = customBackgroundUri?.takeIf(String::isNotBlank) ?: art.request,
+                        model = art.request,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier

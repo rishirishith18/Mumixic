@@ -5,7 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import androidx.compose.ui.graphics.toArgb
 import com.music.bitchord.ui.replay.Fonts
+import com.music.bitchord.ui.theme.metroAccentState
 import com.music.bitchord.ui.replay.drawArtwork
 import com.music.bitchord.ui.replay.drawBackdrop
 import com.music.bitchord.ui.replay.drawLogo
@@ -84,9 +86,6 @@ internal suspend fun renderLyricsShareCard(
     drawBackdrop(canvas, cover, 0f, cardH)
 
     // ── Header ──────────────────────────────────────────────────────────────
-    // The mark alone, at the top right — the same one the Replay carries, so
-    // two of these cards still read as one family. Nothing else goes above
-    // the passage: the picture is the verse, not a caption for it.
     val brand = type.heading(46f, 0xE6FFFFFF.toInt()).apply {
         textAlign = Paint.Align.RIGHT
     }
@@ -99,27 +98,31 @@ internal suspend fun renderLyricsShareCard(
     )
 
     // ── The passage ─────────────────────────────────────────────────────────
-    // Every row that exists is drawn: the frame below is measured from
-    // wherever these rows end, so there is never room to be short of and
-    // nothing that has to be cut to make it.
+    val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = metroAccentState.value.toArgb() }
+    val quoteBarH = (bodyBottom - bodyTop).coerceAtLeast(48f)
+    canvas.drawRect(CARD_MARGIN, bodyTop, CARD_MARGIN + 8f, bodyTop + quoteBarH, accentPaint)
+
     var y = bodyTop
     for (row in plan.rows) {
         val baseline = y + row.gapBefore - row.paint.ascent() +
             if (row.isGap) row.paint.textSize * GAP_MARKER_OFFSET else 0f
-        val x = if (row.centered) CARD_W / 2f else CARD_MARGIN
+        val x = if (row.centered) CARD_W / 2f else CARD_MARGIN + QUOTE_OFFSET
         canvas.drawText(row.text, x, baseline, row.paint)
         y += row.gapBefore + row.height
     }
 
     // ── Footer ──────────────────────────────────────────────────────────────
-    // Which song this is — which only the backdrop had been saying until now.
+    val ruleY = cardH - FOOTER_PAD - FOOTER_THUMB - 36f
+    val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2EFFFFFF; strokeWidth = 2f }
+    canvas.drawLine(CARD_MARGIN, ruleY, CARD_W - CARD_MARGIN, ruleY, rule)
+
     val thumbY = cardH - FOOTER_PAD - FOOTER_THUMB
     drawArtwork(canvas, cover, card.song.title, CARD_MARGIN, thumbY, FOOTER_THUMB, false)
     val textX = CARD_MARGIN + FOOTER_THUMB + 34f
     val room = CARD_W - CARD_MARGIN - textX
     val title = type.body(50f, Color.WHITE, bold = true)
     canvas.drawText(ellipsised(card.song.title, title, room), textX, thumbY + 74f, title)
-    val artist = type.body(42f, 0x99FFFFFF.toInt())
+    val artist = type.body(42f, 0xB3FFFFFF.toInt())
     canvas.drawText(ellipsised(card.song.artist, artist, room), textX, thumbY + 132f, artist)
 
     bitmap
@@ -264,10 +267,11 @@ private const val CARD_W = 1080
 private const val MAX_CARD_H = 1920f
 
 private const val CARD_MARGIN = 72f
-private const val CARD_CONTENT_W = CARD_W - CARD_MARGIN * 2
+private const val QUOTE_OFFSET = 32f
+private const val CARD_CONTENT_W = CARD_W - CARD_MARGIN * 2 - QUOTE_OFFSET
 
 private const val LOGO_GAP = 20f
-private const val BRAND = "Mumixic"
+private const val BRAND = "mumixic"
 
 /** Baseline of the mark at the top right, and just under it where the gap starts. */
 private const val HEADER_BASELINE = 132f

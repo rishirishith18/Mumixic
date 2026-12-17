@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +39,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.RectangleShape
 import com.music.bitchord.ui.theme.metroTilt
-import com.music.bitchord.ui.theme.metroTurnstileEnter
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
@@ -276,7 +274,6 @@ private fun MetroExploreTile(
     }
     Box(
         modifier = modifier
-            .metroTurnstileEnter(index = (item.title.hashCode() and 7), triggerKey = item.browseId ?: item.title)
             .metroTilt(maxAngle = 5f)
             .clip(RectangleShape)
             .background(tileColor)
@@ -485,8 +482,7 @@ fun MoodGenrePlaylistsScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
-                    .metroTurnstileEnter(index = 0, triggerKey = title),
+                    .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
             )
         }
         when (state) {
@@ -494,10 +490,8 @@ fun MoodGenrePlaylistsScreen(
             is UiState.Error -> item {
                 MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
             }
-            is UiState.Success -> itemsIndexed(state.data, key = { _, shelf -> shelf.title }) { index, shelf ->
-                Box(Modifier.metroTurnstileEnter(index = (index + 1).coerceAtMost(8), triggerKey = title)) {
-                    Shelf(shelf = shelf, onItemClick = onItemClick)
-                }
+            is UiState.Success -> items(state.data, key = { it.title }) { shelf ->
+                Shelf(shelf = shelf, onItemClick = onItemClick)
             }
         }
     }

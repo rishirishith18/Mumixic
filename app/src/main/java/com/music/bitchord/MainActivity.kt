@@ -1,10 +1,8 @@
 package com.music.bitchord
 
 import android.Manifest
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -19,7 +17,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
@@ -36,7 +33,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -95,17 +91,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -265,16 +260,18 @@ import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.ui.components.ListenBrainzTokenAlert
 import com.music.bitchord.ui.components.MetroAppBar
+import com.music.bitchord.ui.components.MetroPageContent
 import com.music.bitchord.ui.components.metroPageTurn
 import com.music.bitchord.ui.components.MiniPlayer
 import com.music.bitchord.ui.components.ZuneHubPanorama
+import com.music.bitchord.ui.theme.LocalMetroAnimationScale
 import com.music.bitchord.ui.theme.LocalMetroReduceMotion
 import com.music.bitchord.ui.theme.MetroExpoOut
+import com.music.bitchord.ui.theme.metroDuration
 import com.music.bitchord.ui.components.QueueActionNotice
 import com.music.bitchord.ui.components.QueueActionNoticeHost
 import com.music.bitchord.ui.components.TopBarAccountButton
 import com.music.bitchord.ui.screens.SegmentedControl
-import com.music.bitchord.ui.components.SearchField
 import com.music.bitchord.sharedui.resources.Res as SharedRes
 import com.music.bitchord.sharedui.resources.search_hint
 import com.music.bitchord.sharedui.resources.search_addons_hint
@@ -295,30 +292,13 @@ import com.music.bitchord.ui.icons.BitChordIcons
 import androidx.media3.common.Player
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.ui.player.NowPlayingScreen
-import com.music.bitchord.ui.player.PlayerSheetMotion
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.Density
-import androidx.compose.material3.SheetState
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
-import com.music.bitchord.ui.components.MiniPlayerPull
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.onSizeChanged
-import com.music.bitchord.ui.player.LocalPlayerDock
-import com.music.bitchord.ui.player.PlayerDock
 import com.music.bitchord.ui.screens.DetailScreen
 import com.music.bitchord.ui.screens.sortedForDetail
 import com.music.bitchord.ui.screens.ExploreScreen
@@ -349,7 +329,6 @@ import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
 import com.music.bitchord.data.canvas.keyColors
 import com.music.bitchord.ui.theme.SystemBarIcons
-import com.music.bitchord.ui.utils.guardSheetFromContentTouches
 import com.music.bitchord.ui.utils.rememberIosOverscrollFactory
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
 import dev.chrisbanes.haze.HazeState
@@ -518,22 +497,25 @@ private fun BitChordApp(
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val metroAnimationSpeed by AppSettings.metroAnimationSpeed.collectAsStateWithLifecycle()
     val tabCount = 4
     val pagerTotalPages = tabCount * 10_000
     val tabPagerState = rememberPagerState(
         initialPage = 5_000 * tabCount + selectedTab,
     ) { pagerTotalPages }
     fun pagerIndexToTab(page: Int): Int = ((page % tabCount) + tabCount) % tabCount
-    LaunchedEffect(selectedTab) {
+    LaunchedEffect(selectedTab, metroAnimationSpeed) {
         val currentMod = pagerIndexToTab(tabPagerState.currentPage)
         if (currentMod != selectedTab) {
             var delta = selectedTab - currentMod
             if (delta > tabCount / 2) delta -= tabCount
             if (delta < -tabCount / 2) delta += tabCount
             val targetPage = (tabPagerState.currentPage + delta).coerceIn(0, pagerTotalPages - 1)
-            tabPagerState.animateScrollToPage(
+            if (reducePlayerMotion) tabPagerState.scrollToPage(targetPage)
+            else tabPagerState.animateScrollToPage(
                 page = targetPage,
-                animationSpec = tween(durationMillis = 380, easing = MetroExpoOut),
+                animationSpec = tween(durationMillis = metroDuration(480, metroAnimationSpeed.scale), easing = MetroExpoOut),
             )
         }
     }
@@ -543,50 +525,8 @@ private fun BitChordApp(
             selectedTab = settledTab
         }
     }
-    /**
-     * Whether the player's sheet is up. The player is always a full-screen
-     * take-over raised over the page, on every window size — the library
-     * stays full-screen behind a mini player rather than losing a lane to a
-     * permanent pane.
-     */
     var showNowPlaying by remember { mutableStateOf(false) }
-    var showPanoramaPlayer by remember { mutableStateOf(false) }
-    // Where the two ends of opening and closing the player meet: the mini
-    // player's cover reports itself here, the sheet its offset, and the player
-    // flies its artwork between them — see [PlayerDock].
-    val playerDock = remember { PlayerDock() }
-    // Who moves the player sheet when the app does rather than M3: a tap's
-    // open, the pull up from the mini player, and every close — see
-    // [PlayerSheetMotion].
-    val playerSheetScope = rememberCoroutineScope()
-    val playerSheetMotion = remember {
-        PlayerSheetMotion(
-            scope = playerSheetScope,
-            dock = playerDock,
-            shown = { showNowPlaying },
-            setShown = { showNowPlaying = it },
-        )
-    }
-    playerSheetMotion.windowInfo = LocalWindowInfo.current
-    // "Reduce animation" keeps the player as it always was: M3's own slide up
-    // and down, its own scrim and window animations, no pull from the mini
-    // player and no artwork flying between the two. Everything below that
-    // takes part in the docking asks for [activeDock] / this, never for the
-    // dock or the motion directly.
-    val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val activeDock = playerDock.takeIf { !reducePlayerMotion }
-    playerSheetMotion.flingVelocity = with(LocalDensity.current) { PLAYER_PULL_FLING_VELOCITY.toPx() }
-    // How the app takes the player down, whatever for: a back press, or a page
-    // opened from inside it. Set straight to false, the sheet left in one frame
-    // on its window's own exit animation — the old fast drop, with a copy of the
-    // artwork slipping down out of the mini player's cover after it.
-    val dismissPlayer: () -> Unit = {
-        when {
-            showPanoramaPlayer -> showPanoramaPlayer = false
-            reducePlayerMotion -> showNowPlaying = false
-            else -> playerSheetMotion.close()
-        }
-    }
+    val dismissPlayer: () -> Unit = { showNowPlaying = false }
     // The far end of the relay from a widget's artwork. Cleared here rather than
     // where it was set, so the request is spent by being served — see
     // [PlayerDeepLink.handled]. The sheet itself is gated on there being a track,
@@ -595,7 +535,7 @@ private fun BitChordApp(
     val openPlayerRequested by PlayerDeepLink.pending.collectAsStateWithLifecycle()
     LaunchedEffect(openPlayerRequested) {
         if (openPlayerRequested) {
-            if (!showPanoramaPlayer) showNowPlaying = true
+            showNowPlaying = true
             PlayerDeepLink.handled()
         }
     }
@@ -765,11 +705,15 @@ private fun BitChordApp(
     onboardingShown.targetState = !onboardingComplete
     val onboardingVisible = onboardingShown.currentState || onboardingShown.targetState
     SystemBarIcons(
-        dark = !darkTheme && !showNowPlaying && !showPanoramaPlayer &&
+        dark = !darkTheme && !showNowPlaying &&
             !showReplay && replayStory == null && !onboardingVisible,
     )
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
+    val hubPageCount = remember(homeState) {
+        if ((homeState as? UiState.Success)?.data.orEmpty().any { it.items.isNotEmpty() }) 2 else 1
+    }
+    val hubPager = rememberPagerState { hubPageCount }
     val homeLoadingMore by viewModel.homeLoadingMore.collectAsStateWithLifecycle()
     val homeRecentlyPlayedLoading by viewModel.homeRecentlyPlayedLoading.collectAsStateWithLifecycle()
 
@@ -2231,7 +2175,7 @@ private fun BitChordApp(
         !showHistory && !showSpotify
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val isCompactLandscape = windowHeight < 520.dp && windowWidth > windowHeight
-    val tabTopPad = statusTop + (if (isCompactLandscape) 94.dp else 138.dp)
+    val tabTopPad = statusTop + (if (isCompactLandscape) 102.dp else 154.dp)
     val rootTopPad = if (windowsPhoneTabsVisible) tabTopPad else topBarContentPadding()
     val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val dockBottomPad = if (showNavBarDock) {
@@ -2283,12 +2227,11 @@ private fun BitChordApp(
     // which album or artist page it belongs to. Fill that in while the player
     // is actually up — when the sheet is raised, so playing an album from the
     // mini player still costs nothing.
-    val playerShowing = showNowPlaying || showPanoramaPlayer
     var links by remember { mutableStateOf<Song?>(null) }
-    LaunchedEffect(player.song?.videoId, playerShowing) {
+    LaunchedEffect(player.song?.videoId, showNowPlaying) {
         links = null
         linksLoading = false
-        if (!playerShowing) return@LaunchedEffect
+        if (!showNowPlaying) return@LaunchedEffect
         val current = player.song ?: return@LaunchedEffect
         if (current.albumId != null && current.artistId != null) return@LaunchedEffect
         linksLoading = true
@@ -2601,7 +2544,10 @@ private fun BitChordApp(
         )
     }
 
-    CompositionLocalProvider(LocalMetroReduceMotion provides reducePlayerMotion) {
+    CompositionLocalProvider(
+        LocalMetroReduceMotion provides reducePlayerMotion,
+        LocalMetroAnimationScale provides metroAnimationSpeed.scale,
+    ) {
     Box(
         Modifier
             .fillMaxSize()
@@ -2726,40 +2672,48 @@ private fun BitChordApp(
         Row(
             Modifier
                 .fillMaxSize()
-                .then(if (showPanoramaPlayer) Modifier.clearAndSetSemantics { } else Modifier),
+                .then(if (showNowPlaying) Modifier.clearAndSetSemantics { } else Modifier),
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                AnimatedContent(
-                    targetState = when {
-                        showSpotify && detail == null -> "spotify"
-                        showDiscord -> "discord"
-                        showHistory -> "history"
-                        // `&& detail == null`: a card opened from the grid
-                        // stacks a detail page over it exactly as one opened
-                        // from the Library tab does — see
-                        // [onLibraryItemClick] — so with both set this must
-                        // give way to the `detail != null` branch below it
-                        // rather than keep showing the grid underneath.
-                        libraryShowAll != null && detail == null -> "library_show_all"
-                        // When a sub-screen overlay is active, keep SettingsSheet
-                        // mounted so its scroll position survives.  The overlay is
-                        // rendered below the AnimatedContent block.
-                        settingsSubScreen != null -> "settings"
-                        showAccountScrobbling -> "account_scrobbling"
-                        showSources -> "sources"
-                        showListenTogether -> "listen_together"
-                        showWearOs -> "wear_os"
-                        showEqualizer -> "equalizer"
-                        // Above Replay, not below it. The top bar's account
-                        // button sets `showSettings` from every page including
-                        // this one, so with Replay winning the tie the button
-                        // was live, hit, and changed nothing on screen.
-                        showSettings -> "settings"
-                        showReplay -> "replay"
-                        detail != null -> detail.browseId
-                        else -> "tabs"
-                    },
-                    transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                val route = when {
+                    showSpotify && detail == null -> "spotify"
+                    showDiscord -> "discord"
+                    showHistory -> "history"
+                    // `&& detail == null`: a card opened from the grid
+                    // stacks a detail page over it exactly as one opened
+                    // from the Library tab does — see
+                    // [onLibraryItemClick] — so with both set this must
+                    // give way to the `detail != null` branch below it
+                    // rather than keep showing the grid underneath.
+                    libraryShowAll != null && detail == null -> "library_show_all"
+                    // When a sub-screen overlay is active, keep SettingsSheet
+                    // mounted so its scroll position survives.  The overlay is
+                    // rendered below the AnimatedContent block.
+                    settingsSubScreen != null -> "settings"
+                    showAccountScrobbling -> "account_scrobbling"
+                    showSources -> "sources"
+                    showListenTogether -> "listen_together"
+                    showWearOs -> "wear_os"
+                    showEqualizer -> "equalizer"
+                    // Above Replay, not below it. The top bar's account
+                    // button sets `showSettings` from every page including
+                    // this one, so with Replay winning the tie the button
+                    // was live, hit, and changed nothing on screen.
+                    showSettings -> "settings"
+                    showReplay -> "replay"
+                    detail != null -> detail.browseId
+                    else -> "tabs"
+                }
+                val routeDepth = when (route) {
+                    "tabs" -> 0
+                    "history", "library_show_all", "replay" -> 1
+                    "settings" -> 3 + detailStack.size
+                    "discord", "spotify" -> if (showSettings) 5 + detailStack.size else 1
+                    else -> 1 + detailStack.size
+                }
+                MetroPageContent(
+                    targetState = route,
+                    depth = routeDepth,
                     modifier = Modifier
                         .hazeSource(hazeState)
                         .then(
@@ -2774,8 +2728,8 @@ private fun BitChordApp(
                         // without each one having to know about it.
                         .nestedScroll(navBarScroll),
                     label = "content",
-                ) { key ->
-                    Box(metroPageTurn(Modifier.fillMaxSize())) {
+                ) { key, layer ->
+                    Box(layer) {
                     // Every branch below reads `key` rather than the state that
                     // produced it. The two are the same thing only for the page
                     // being entered: the one on its way out is still composed,
@@ -2816,7 +2770,8 @@ private fun BitChordApp(
                             contentPadding = listPadding,
                         )
                     } else if (key == "library_show_all") {
-                        libraryShowAll?.let { shelf ->
+                        val shelfAtEntry = remember { libraryShowAll }
+                        (libraryShowAll ?: shelfAtEntry)?.let { shelf ->
                             LibraryGridPage(
                                 shelf = shelf,
                                 gridState = libraryShowAllGridState,
@@ -3186,18 +3141,7 @@ private fun BitChordApp(
                             beyondViewportPageCount = 1,
                             modifier = Modifier.fillMaxSize().clipToBounds(),
                         ) { pagerPage ->
-                            val pageOffset = ((tabPagerState.currentPage - pagerPage) + tabPagerState.currentPageOffsetFraction)
-                                .coerceIn(-1f, 1f)
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clipToBounds()
-                                    .graphicsLayer {
-                                        if (!reducePlayerMotion) {
-                                            alpha = (1f - kotlin.math.abs(pageOffset) * 0.22f).coerceIn(0.75f, 1f)
-                                        }
-                                    },
-                            ) {
+                            Box(Modifier.fillMaxSize().clipToBounds()) {
                             val tabIndex = pagerIndexToTab(pagerPage)
                             when (tabIndex) {
                                 TAB_HOME -> HomeScreen(
@@ -3212,11 +3156,12 @@ private fun BitChordApp(
                             hubHeader = if (showHub) {
                                 {
                                     ZuneHubPanorama(
+                                        pagerState = hubPager,
                                         currentSong = player.song,
                                         isPlaying = player.isPlaying,
                                         homeState = homeState,
                                         onOpenNowPlaying = {
-                                            if (player.song != null) showPanoramaPlayer = true
+                                            if (player.song != null) showNowPlaying = true
                                         },
                                         onOpenExplore = { onTabSelected(TAB_EXPLORE) },
                                         onOpenLibrary = { onTabSelected(TAB_LIBRARY) },
@@ -3283,13 +3228,13 @@ private fun BitChordApp(
                             loadingMore = homeLoadingMore,
                             recentlyPlayedLoading = homeRecentlyPlayedLoading,
                         )
-                        TAB_EXPLORE -> AnimatedContent(
+                        TAB_EXPLORE -> MetroPageContent(
                             targetState = selectedMoodGenre,
                             contentKey = { it?.browseId ?: "__explore_root__" },
-                            transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                            depth = if (selectedMoodGenre == null) 0 else 1,
                             label = "exploreMoodGenre",
-                        ) { genre ->
-                            Box(metroPageTurn(Modifier.fillMaxSize())) {
+                        ) { genre, layer ->
+                            Box(layer) {
                                 genre?.let { category ->
                                     MoodGenrePlaylistsScreen(
                                         title = category.title,
@@ -3465,7 +3410,7 @@ private fun BitChordApp(
                                 val targetTop = if (windowsPhoneTabsVisible && !scrolled) rootTopPad else statusTop + 6.dp
                                 val animatedTop by androidx.compose.animation.core.animateDpAsState(
                                     targetValue = targetTop,
-                                    animationSpec = tween(durationMillis = 220, easing = MetroExpoOut),
+                                    animationSpec = tween(durationMillis = metroDuration(280, metroAnimationSpeed.scale), easing = MetroExpoOut),
                                     label = "searchTopPad",
                                 )
                                 animatedTop
@@ -3561,12 +3506,12 @@ private fun BitChordApp(
                 }
 
                 // Keep Settings composed underneath so returning preserves its scroll.
-                AnimatedContent(
-                    targetState = settingsSubScreen.takeUnless { showDiscord || showSpotify },
-                    transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                val overlay = settingsSubScreen.takeUnless { showDiscord || showSpotify }
+                MetroPageContent(
+                    targetState = overlay,
+                    depth = if (overlay == null) 0 else 1,
                     label = "settings page",
-                ) { subScreen ->
-                    val subScreenModifier = metroPageTurn(Modifier.fillMaxSize())
+                ) { subScreen, subScreenModifier ->
                     when (subScreen) {
                         "account_scrobbling" -> {
                             Surface(
@@ -3649,7 +3594,7 @@ private fun BitChordApp(
                             }
                         }
                         "replay" -> {
-                            if (showReplay && !showReplayShare) {
+                            if (!showReplayShare) {
                                 Surface(
                                     modifier = subScreenModifier,
                                     color = MaterialTheme.colorScheme.background,
@@ -4037,7 +3982,7 @@ private fun BitChordApp(
 
                 val headerAlpha by animateFloatAsState(
                     targetValue = if (windowsPhoneTabsVisible && !scrolled) 1f else 0f,
-                    animationSpec = tween(durationMillis = 220, easing = MetroExpoOut),
+                    animationSpec = tween(durationMillis = metroDuration(280, metroAnimationSpeed.scale), easing = MetroExpoOut),
                     label = "metroHeaderVisibility",
                 )
                 if (windowsPhoneTabsVisible && headerAlpha > 0.01f) {
@@ -4046,6 +3991,10 @@ private fun BitChordApp(
                         selectedIndex = selectedTab,
                         onTabSelected = onTabSelected,
                         scrollPosition = { tabPagerState.currentPage + tabPagerState.currentPageOffsetFraction },
+                        panoramaPosition = {
+                            if (reducePlayerMotion || tabPagerState.currentPage % tabCount != TAB_HOME) 0f
+                            else hubPager.currentPage + hubPager.currentPageOffsetFraction
+                        },
                         compact = isCompactLandscape,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -4076,15 +4025,9 @@ private fun BitChordApp(
                             onPlayPause = { togglePlayPause() },
                             onNext = { controller?.seekToNextMediaItem() },
                             onPrevious = { controller?.seekToPrevious() },
-                            onExpand = if (reducePlayerMotion) {
-                                { showNowPlaying = true }
-                            } else {
-                                playerSheetMotion::open
-                            },
+                            onExpand = { showNowPlaying = true },
                             controlsLocked = controlsLocked,
                             onBlockedControl = showHostOnlyNotice,
-                            dock = activeDock,
-                            pull = playerSheetMotion.takeIf { !reducePlayerMotion },
                             progressFraction = {
                                 val dur = player.durationMs
                                 if (dur > 0L) (player.position.positionMs.toFloat() / dur).coerceIn(0f, 1f) else 0f
@@ -4107,7 +4050,7 @@ private fun BitChordApp(
                             onTabSelected = onTabSelected,
                             hasActiveSong = activeSong != null,
                             onOpenNowPlaying = {
-                                if (activeSong != null) showPanoramaPlayer = true
+                                if (activeSong != null) showNowPlaying = true
                             },
                             onOpenHistory = {
                                 showHistory = true
@@ -4146,11 +4089,11 @@ private fun BitChordApp(
         }
 
         AnimatedVisibility(
-            visible = showPanoramaPlayer && playerSong != null,
+            visible = showNowPlaying && playerSong != null,
             enter = EnterTransition.None,
             exit = ExitTransition.None,
         ) {
-            BackHandler(enabled = showPanoramaPlayer, onBack = dismissPlayer)
+            BackHandler(enabled = showNowPlaying, onBack = dismissPlayer)
             // The full viewport owns touches while the player is turning.
             Box(
                 Modifier.fillMaxSize().pointerInput(Unit) {
@@ -4161,131 +4104,6 @@ private fun BitChordApp(
             ) {
                 Box(metroPageTurn(Modifier.fillMaxSize())) {
                     playerSong?.let { nowPlaying(it) }
-                }
-            }
-        }
-
-        // ---- Now Playing ----
-        if (showNowPlaying && playerSong != null) {
-            // What rememberModalBottomSheetState builds, but able to start open,
-            // and with every hide routed through [playerSheetMotion] — a drag
-            // released low, a back press, a tap on the scrim. Refused here and
-            // carried out there, on a curve slow enough to watch the artwork
-            // fly home on, rather than on the sheet's own.
-            val sheetDensity = LocalDensity.current
-            val confirmSheetValue: (SheetValue) -> Boolean = { value ->
-                // Read when asked, not when the sheet was made: the setting
-                // can change while the player is up.
-                if (value == SheetValue.Hidden && !reducePlayerMotion) {
-                    playerSheetMotion.close()
-                    false
-                } else {
-                    true
-                }
-            }
-            val nowPlayingSheetState = rememberSaveable(
-                saver = SheetState.Saver(
-                    skipPartiallyExpanded = true,
-                    confirmValueChange = confirmSheetValue,
-                    density = sheetDensity,
-                    skipHiddenState = false,
-                ),
-            ) {
-                SheetState(
-                    skipPartiallyExpanded = true,
-                    density = sheetDensity,
-                    // Already open when the app is the one raising it: its
-                    // content is held down, and slid up, by the motion.
-                    initialValue = if (playerSheetMotion.holding) SheetValue.Expanded else SheetValue.Hidden,
-                    confirmValueChange = confirmSheetValue,
-                )
-            }
-            DisposableEffect(nowPlayingSheetState) {
-                playerSheetMotion.sheet = nowPlayingSheetState
-                playerDock.sheetOffset = playerSheetMotion::position
-                onDispose {
-                    playerDock.sheetOffset = null
-                    playerSheetMotion.onSheetGone()
-                }
-            }
-            ModalBottomSheet(
-                onDismissRequest = { showNowPlaying = false },
-                sheetState = nowPlayingSheetState,
-                // None of M3's: it follows the sheet's own animation, which is
-                // no longer what moves the player. The player draws its own,
-                // off where the player actually is — see the content below.
-                scrimColor = if (reducePlayerMotion) BottomSheetDefaults.ScrimColor else Color.Transparent,
-                // The player fills the screen and paints its own background to
-                // the very top, so the sheet's default 28.dp top corners would
-                // only cut two notches out of the artwork behind the status bar.
-                // Square, and not clipped along its top — see [PlayerSheetShape].
-                shape = PlayerSheetShape,
-                containerColor = Color.Transparent,
-                dragHandle = null,
-                contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-                // M3 caps a bottom sheet at [BottomSheetDefaults.SheetMaxWidth]
-                // (640.dp) and centres it once the window is wider than that —
-                // built for a sheet that's meant to look like a sheet next to
-                // visible content either side. This one is the whole player;
-                // capped at 640dp on a tablet it renders as a narrow card with
-                // the page it's supposed to be covering visible down both
-                // sides. Unspecified opts out of the cap entirely, so the
-                // sheet always spans the full window this app draws it for.
-                sheetMaxWidth = Dp.Unspecified,
-                // Back is the app's to carry out, like every other close — see
-                // the handler below. Left to M3, a back press is the one close
-                // that never asks `confirmValueChange`: the sheet hides itself
-                // straight away on its own curve, then the window leaves on its
-                // exit animation with the artwork still drawn in it.
-                properties = ModalBottomSheetProperties(shouldDismissOnBackPress = reducePlayerMotion),
-            ) {
-                // With M3's own back off, the dialog's dispatcher ends here.
-                // Composed ahead of the player, so the player's own handlers —
-                // the lyrics and the queue putting themselves away first — are
-                // newer and are asked before this one.
-                BackHandler(enabled = !reducePlayerMotion) { playerSheetMotion.close() }
-                // Keeps a sheet still "settling" after a lyrics or queue
-                // scroll from taking the next touch meant for that list.
-                // See [PlayerSheetMotion.attachWindow].
-                val sheetWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-                DisposableEffect(sheetWindow, reducePlayerMotion) {
-                    if (!reducePlayerMotion) playerSheetMotion.attachWindow(sheetWindow)
-                    onDispose { }
-                }
-                Box(
-                    Modifier
-                        // Where the app is holding the player, if it is — see
-                        // [PlayerSheetMotion.contentOffsetPx]. Placement only.
-                        .offset { IntOffset(0, playerSheetMotion.contentOffsetPx()) }
-                        // The dim behind the player, from the window's top to
-                        // its bottom whatever the player's offset, and as deep
-                        // as the player is open.
-                        .drawBehind {
-                            val open = playerDock.openFraction()
-                            // Not at all under a portrait player that is fully up:
-                            // its own background is opaque, and a full-screen
-                            // blend behind it is paid on every frame the window
-                            // draws for nothing anyone can see.
-                            if (!reducePlayerMotion && open > 0f && !(open >= 1f && playerDock.attached)) {
-                                val top = playerSheetMotion.position().takeUnless { it.isNaN() } ?: 0f
-                                drawRect(
-                                    color = Color.Black.copy(alpha = PLAYER_SCRIM_ALPHA * open),
-                                    topLeft = Offset(0f, -top.toInt().toFloat()),
-                                    size = Size(size.width, size.height),
-                                )
-                            }
-                        }
-                        .guardSheetFromContentTouches(nowPlayingSheetState)
-                        // The sheet fills the window, so its height is the
-                        // whole of its travel: hidden sits that far down.
-                        .onSizeChanged {
-                            playerDock.sheetTravel = it.height.toFloat()
-                            playerSheetMotion.laidOut = true
-                        },
-                ) {
-                    CompositionLocalProvider(LocalPlayerDock provides activeDock) {
-                        nowPlaying(playerSong)
-                    }
                 }
             }
         }
@@ -5831,33 +5649,6 @@ private const val SEEK_END_GUARD_MS = 1_000L
  * between that estimate and a particular page's real header.
  */
 private val DETAIL_TITLE_DROP = 320.dp
-
-/**
- * How fast, a second, a mini-player pull has to be moving when the finger
- * lifts to decide open or closed on its own, wherever it got to — see
- * [MiniPlayerPull]. A flick is a whole gesture; only a slow pull is judged by
- * the distance it covered.
- */
-private val PLAYER_PULL_FLING_VELOCITY = 400.dp
-
-/** M3's own scrim strength, which the player's dim stands in for. */
-private const val PLAYER_SCRIM_ALPHA = 0.32f
-
-/**
- * The player sheet's shape: square, as [RectangleShape] was, but reaching a
- * whole sheet's height above the sheet's top edge.
- *
- * The sheet's Surface clips its content to this shape, and on the way down to
- * the mini player the artwork travels ahead of the sheet carrying it — up
- * above the sheet's top edge, where a plain rectangle cut it off mid-air,
- * leaving only its lower part to arrive in the bar. Nothing else is drawn
- * outside the sheet (its background is transparent and it casts no shadow),
- * so at rest this is the rectangle it replaces.
- */
-private object PlayerSheetShape : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Rectangle(Rect(0f, -size.height, size.width, size.height))
-}
 
 private const val TAB_HOME = 0
 private const val TAB_EXPLORE = 1

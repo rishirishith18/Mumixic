@@ -42,6 +42,7 @@ fun WindowsPhoneTabSwitcher(
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
     scrollPosition: () -> Float = { selectedIndex.toFloat() },
+    panoramaPosition: () -> Float = { 0f },
     compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
@@ -49,9 +50,10 @@ fun WindowsPhoneTabSwitcher(
     val count = tabs.size
     val density = LocalDensity.current
     val startPaddingPx = with(density) { 20.dp.roundToPx() }
-    val maxHeaderShiftPx = with(density) { (if (compact) 6.dp else 14.dp).roundToPx() }
-    val headerFontSize = if (compact) 46.sp else 74.sp
-    val headerLineHeight = if (compact) 48.sp else 76.sp
+    val minStartPaddingPx = with(density) { 12.dp.roundToPx() }
+    val maxHeaderShiftPx = with(density) { (if (compact) 4.dp else 8.dp).roundToPx() }
+    val headerFontSize = if (compact) 54.sp else 98.sp
+    val headerLineHeight = if (compact) 52.sp else 92.sp
     val tabFontSize = if (compact) 28.sp else 36.sp
 
     Column(
@@ -72,8 +74,7 @@ fun WindowsPhoneTabSwitcher(
                 )
             },
     ) {
-        // Giant Zune gradient wordmark at the top with gentle cyclic Panorama parallax
-        // so the full "mumixic" brand always remains visible without clipping letters off the left edge.
+        // The hub title follows the pan at a fraction of the content speed.
         Layout(
             content = {
                 Text(
@@ -82,17 +83,17 @@ fun WindowsPhoneTabSwitcher(
                         fontSize = headerFontSize,
                         lineHeight = headerLineHeight,
                         fontWeight = FontWeight.Thin,
-                        letterSpacing = if (compact) (-1.8).sp else (-2.8).sp,
+                        letterSpacing = if (compact) (-2.0).sp else (-4.0).sp,
                         brush = ZuneGradientBrush,
                     ),
                     maxLines = 1,
                     softWrap = false,
-                    overflow = TextOverflow.Clip,
+                    overflow = TextOverflow.Visible,
                 )
             },
             modifier = Modifier.fillMaxWidth(),
         ) { measurables, constraints ->
-            val placeable = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val placeable = measurables.first().measure(constraints.copy(minWidth = 0, maxWidth = Int.MAX_VALUE, minHeight = 0))
             val wordHeight = placeable.height.coerceAtLeast(headerLineHeight.roundToPx())
 
             val rawPos = scrollPosition()
@@ -100,10 +101,25 @@ fun WindowsPhoneTabSwitcher(
             val phase = (normPos / count.toFloat()) * (2.0 * Math.PI)
             val gentleShiftPx = ((0.5f - 0.5f * cos(phase).toFloat()) * maxHeaderShiftPx).roundToInt()
 
+            val panFrac = panoramaPosition()
+            val panPx = (constraints.maxWidth * 0.28f * panFrac).roundToInt()
+            val availWidth = (constraints.maxWidth - startPaddingPx - 8).coerceAtLeast(1)
+            val fitScale = if (panFrac <= 0.01f && placeable.width > availWidth) {
+                (availWidth.toFloat() / placeable.width.toFloat()).coerceIn(0.6f, 1f)
+            } else 1f
+
             layout(constraints.maxWidth, wordHeight) {
-                val maxAllowedX = (constraints.maxWidth - placeable.width - startPaddingPx).coerceAtLeast(4)
-                val x = (startPaddingPx - gentleShiftPx).coerceIn(4, maxAllowedX)
-                placeable.placeRelative(x, 0)
+                val maxAllowedX = (constraints.maxWidth - (placeable.width * fitScale).roundToInt() - minStartPaddingPx)
+                    .coerceAtLeast(minStartPaddingPx)
+                val baseX = (startPaddingPx - gentleShiftPx).coerceIn(minStartPaddingPx, maxAllowedX)
+                val x = baseX - panPx
+                placeable.placeRelativeWithLayer(x, 0) {
+                    if (fitScale < 0.999f) {
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                        scaleX = fitScale
+                        scaleY = fitScale
+                    }
+                }
             }
         }
 

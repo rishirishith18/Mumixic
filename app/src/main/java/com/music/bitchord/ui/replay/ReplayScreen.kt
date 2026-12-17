@@ -39,10 +39,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.luminance
+import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroTilt
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -64,6 +68,7 @@ import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.rememberArtworkColors
 import com.music.bitchord.ui.theme.AccentRed
+import java.util.Locale
 
 /** Whether the Replay page is being shown in dark mode (vs light). */
 @Composable
@@ -132,25 +137,35 @@ fun ReplayScreen(
         listState.scrollToItem(target)
     }
 
-    Box(modifier.fillMaxSize()) {
-        MeshGradientBackground(palette = palette, trackKey = leadArtwork, animated = false)
-        // The mesh is built to sit behind a player, where the only thing over it
-        // is a handful of large controls. A page of ranked lists needs a good
-        // deal more separation than that, so most of it is put back under ink.
-        val dark = isDarkMode()
+    val dark = isDarkMode()
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(if (dark) Color.Black else MaterialTheme.colorScheme.background),
+    ) {
+        if (leadArtwork != null) {
+            AsyncImage(
+                model = leadArtwork.artworkAt(ROW_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (dark) 0.18f else 0.10f),
+            )
+        }
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         if (dark) listOf(
-                            Color.Black.copy(alpha = 0.30f),
-                            Color.Black.copy(alpha = 0.72f),
-                            Color.Black.copy(alpha = 0.88f),
+                            Color.Black.copy(alpha = 0.35f),
+                            Color.Black.copy(alpha = 0.78f),
+                            Color.Black.copy(alpha = 0.94f),
                         ) else listOf(
-                            Color.White.copy(alpha = 0.25f),
-                            Color.White.copy(alpha = 0.65f),
-                            Color.White.copy(alpha = 0.82f),
+                            Color.White.copy(alpha = 0.55f),
+                            Color.White.copy(alpha = 0.85f),
+                            Color.White.copy(alpha = 0.96f),
                         ),
                     ),
                 ),
@@ -261,17 +276,25 @@ private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, 
     Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
         Spacer(Modifier.height(48.dp))
         Text(
-            text = stringResource(R.string.replay),
-            style = MaterialTheme.typography.displayLarge,
-            fontWeight = FontWeight.Light,
+            text = stringResource(R.string.replay).lowercase(Locale.ROOT),
+            style = MaterialTheme.typography.displayLarge.copy(
+                fontSize = 48.sp,
+                lineHeight = 50.sp,
+                fontWeight = FontWeight.Thin,
+                letterSpacing = (-1.6).sp,
+            ),
             color = textColor,
         )
-        Text(
-            text = state.summary?.localizedLabel(context) ?: state.period.localizedChip(context),
-            style = MaterialTheme.typography.titleMedium,
-            color = textColor.copy(alpha = 0.6f),
-        )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.width(18.dp).height(3.dp).background(ZunePink))
+            Text(
+                text = (state.summary?.localizedLabel(context) ?: state.period.localizedChip(context)).lowercase(Locale.ROOT),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Light),
+                color = textColor.copy(alpha = 0.72f),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
         PeriodPicker(state.period, onPeriodChange, dark)
         Spacer(Modifier.height(18.dp))
     }
@@ -292,44 +315,37 @@ private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Uni
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(2.dp))
-            .background(textColor.copy(alpha = if (dark) 0.12f else 0.08f))
             .border(
                 width = 1.dp,
-                color = textColor.copy(alpha = if (dark) 0.10f else 0.06f),
-                shape = RoundedCornerShape(2.dp),
-            )
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                color = textColor.copy(alpha = if (dark) 0.25f else 0.18f),
+                shape = RectangleShape,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ReplayPeriod.entries.forEach { period ->
             val active = period == selected
             val background by animateColorAsState(
-                if (active) {
-                    if (dark) Color.White else Color.Black
-                } else Color.Transparent,
+                if (active) ZunePink else Color.Transparent,
                 tween(180),
                 label = "periodChip",
             )
             val contentColor by animateColorAsState(
-                if (active) {
-                    if (dark) Color.Black else Color.White
-                } else textColor.copy(alpha = 0.75f),
+                if (active) Color.White else textColor.copy(alpha = 0.78f),
                 tween(180),
                 label = "periodContent",
             )
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(2.dp))
+                    .metroTilt(maxAngle = 3.5f)
                     .background(background)
                     .clickable { onSelect(period) }
-                    .padding(vertical = 8.dp, horizontal = 2.dp),
+                    .padding(vertical = 10.dp, horizontal = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = period.localizedChip(context),
+                    text = period.localizedChip(context).lowercase(Locale.ROOT),
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontSize = 12.sp,
                         fontWeight = if (active) FontWeight.Normal else FontWeight.Light,
@@ -417,14 +433,14 @@ private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, onC
     val textColor = if (dark) Color.White else Color.Black
     Row(
         Modifier
-            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 18.dp)
+            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 14.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(textColor.copy(alpha = if (dark) 0.12f else 0.08f))
+            .metroTilt(maxAngle = 3f)
+            .background(textColor.copy(alpha = if (dark) 0.08f else 0.05f), RectangleShape)
             .border(
                 1.dp,
-                textColor.copy(alpha = if (dark) 0.10f else 0.06f),
-                RoundedCornerShape(14.dp),
+                textColor.copy(alpha = if (dark) 0.25f else 0.18f),
+                RectangleShape,
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -433,20 +449,20 @@ private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, onC
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = textColor,
-            modifier = Modifier.size(18.dp),
+            tint = ZunePink,
+            modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(12.dp))
         Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
+            text = label.lowercase(Locale.ROOT),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Light),
             color = textColor,
             modifier = Modifier.weight(1f),
         )
         Icon(
             imageVector = BitChordIcons.ChevronRight,
             contentDescription = null,
-            tint = textColor.copy(alpha = 0.5f),
+            tint = ZunePink,
             modifier = Modifier.size(16.dp),
         )
     }
@@ -474,9 +490,11 @@ private fun LazyListScope.chart(
 private fun SectionTitle(text: String, dark: Boolean) {
     val textColor = if (dark) Color.White else Color.Black
     Text(
-        text = text,
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.Light,
+        text = text.lowercase(Locale.ROOT),
+        style = MaterialTheme.typography.headlineMedium.copy(
+            fontWeight = FontWeight.Thin,
+            letterSpacing = (-0.6).sp,
+        ),
         color = textColor,
         modifier = Modifier.padding(
             start = PAGE_GUTTER + 4.dp,
@@ -491,15 +509,16 @@ private fun SectionTitle(text: String, dark: Boolean) {
 private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onClick: () -> Unit) {
     val textColor = if (dark) Color.White else Color.Black
     val textVariant = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f)
-    val shape = if (circular) CircleShape else RoundedCornerShape(2.dp)
+    val shape = RectangleShape
     Row(
         Modifier
             .fillMaxWidth()
+            .metroTilt(maxAngle = 2.5f)
             .clickable(onClick = onClick)
             .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RankBadge(row.rank, AccentRed)
+        RankBadge(row.rank, ZunePink)
         if (row.artworkUrl != null) {
             AsyncImage(
                 model = row.artworkUrl.artworkAt(ROW_ART_PX),
@@ -587,21 +606,20 @@ private fun StatTile(label: String, value: String, dark: Boolean, modifier: Modi
     val textColor = if (dark) Color.White else Color.Black
     Column(
         modifier
-            .clip(RoundedCornerShape(2.dp))
-            .background(textColor.copy(alpha = 0.09f))
+            .border(1.dp, textColor.copy(alpha = if (dark) 0.22f else 0.16f), RectangleShape)
+            .background(textColor.copy(alpha = 0.06f), RectangleShape)
             .padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Light,
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Thin),
             color = textColor,
         )
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = textColor.copy(alpha = 0.55f),
+            text = label.lowercase(Locale.ROOT),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Light),
+            color = ZunePink,
             letterSpacing = 1.sp,
         )
     }

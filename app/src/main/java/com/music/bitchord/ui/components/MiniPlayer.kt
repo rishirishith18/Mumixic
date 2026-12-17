@@ -216,10 +216,12 @@ internal fun Modifier.miniPlayerGestures(
     /** Listening in a party whose host holds the controls. Swipes say so instead of skipping. */
     locked: Boolean = false,
     onBlocked: () -> Unit = {},
+    onSwipeUp: (() -> Unit)? = null,
 ): Modifier {
     // Playback state updates can recompose the bar while a finger is down.
     // Keep the gesture coroutine alive through those updates while still
     // dispatching to the latest controller callbacks when the drag finishes.
+    val currentOnSwipeUp by rememberUpdatedState(onSwipeUp)
     val currentPull by rememberUpdatedState(pull)
     val currentOnNext by rememberUpdatedState(onNext)
     val currentOnPrevious by rememberUpdatedState(onPrevious)
@@ -252,7 +254,7 @@ internal fun Modifier.miniPlayerGestures(
                 // with no player to pull: left as they always were, a drag that
                 // ends inside the bar still counts as its tap.
                 if (!vertical && abs(moved.x) < abs(moved.y)) return@awaitEachGesture
-                if (vertical && currentPull == null) return@awaitEachGesture
+                if (vertical && currentPull == null && currentOnSwipeUp == null) return@awaitEachGesture
                 change.consume()
                 start = change
             }
@@ -275,7 +277,16 @@ internal fun Modifier.miniPlayerGestures(
                 return@awaitEachGesture
             }
 
-            val target = currentPull ?: return@awaitEachGesture
+            val target = currentPull
+            if (target == null) {
+                var distance = down.position.y - slopped.position.y
+                val finished = drag(pointer) { change ->
+                    distance -= change.positionChange().y
+                    change.consume()
+                }
+                if (finished && distance >= trackThreshold) currentOnSwipeUp?.invoke()
+                return@awaitEachGesture
+            }
             settle[0]?.cancel()
             val tracker = VelocityTracker()
             tracker.addPointerInputChange(down)
@@ -374,6 +385,7 @@ fun MiniPlayer(
             // Ahead of the surface, so a pull lifts the whole of it.
             .miniPlayerGestures(
                 pull = pull,
+                onSwipeUp = onExpand,
                 onNext = {
                     haptics.play(Haptic.SkipNext)
                     onNext()

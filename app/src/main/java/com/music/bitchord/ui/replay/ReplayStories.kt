@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -77,6 +79,8 @@ import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.MeshPalette
 import com.music.bitchord.ui.player.rememberArtworkColors
 import com.music.bitchord.ui.theme.AccentRed
+import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroTilt
 import kotlinx.coroutines.launch
 
 /**
@@ -293,7 +297,7 @@ private fun Stage(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFF17171A))
+            .background(Color.Black)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
@@ -301,44 +305,32 @@ private fun Stage(
                         tryAwaitRelease()
                         onHold(false)
                     },
-                    // Supplied, and deliberately empty. Without an
-                    // `onLongPress`, `detectTapGestures` has no notion of a long
-                    // press at all and reports every press-and-release as a tap
-                    // — so holding to pause the story turned the page the
-                    // instant the finger came off it, which is the opposite of
-                    // what holding is for. Handing it a callback is what makes
-                    // it draw the line at the long-press timeout.
                     onLongPress = {},
-                    // Every tap is a step; where it lands is worked out in
-                    // [ReplayStories.step], which owns the pager.
                     onTap = { offset -> onStep(offset.x >= size.width * BACK_ZONE) },
                 )
             },
     ) {
-        // The soft colour behind everything, drawn from whatever the card is
-        // about and rotated per card — so no two backdrops in the run are the
-        // same colour. Keyed on the page as well as the artwork, or a card
-        // sharing a cover with the one before it would not crossfade at all.
-        MeshGradientBackground(palette = palette, trackKey = page.name, animated = false)
-        // Enough ink for white type, weighted to the top where the headline sits
-        // and to the foot where the controls do.
-        //
-        // Lighter than it looks like it should be, because the mesh carries a
-        // vertical scrim of its own and the two stack: at the weights this
-        // started on, the lower half of every card came out near black and the
-        // backdrop read as a glow at the top rather than as a colour the card
-        // was painted in.
+        if (artwork != null) {
+            AsyncImage(
+                model = artwork.artworkAt(CARD_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                alpha = 0.24f,
+            )
+        }
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.45f),
-                        0.35f to Color.Black.copy(alpha = 0.10f),
-                        1.0f to Color.Black.copy(alpha = 0.34f),
+                        0.0f to Color.Black.copy(alpha = 0.65f),
+                        0.40f to Color.Black.copy(alpha = 0.45f),
+                        1.0f to Color.Black.copy(alpha = 0.88f),
                     ),
                 ),
         )
+        Box(Modifier.fillMaxWidth().height(3.dp).background(ZunePink))
 
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
             StoryPage(page = pages[index], summary = summary, onShare = onShare)
@@ -371,19 +363,23 @@ private fun StoryChrome(
     onClose: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.close_replay),
-                tint = Color.White,
-                modifier = Modifier
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
+            Box(
+                Modifier
                     .size(30.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onClose)
-                    .padding(4.dp),
-            )
+                    .border(1.dp, Color.White.copy(alpha = 0.4f), RectangleShape)
+                    .clickable(onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.close_replay),
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(count) { index ->
                 Segment(
@@ -399,32 +395,26 @@ private fun StoryChrome(
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                // "Replay'26" for a year, which is the shape everyone knows this
-                // by. A month or "All time" has no two-digit form and is spelt
-                // out rather than truncated into nonsense.
                 text = if (label.length == 4 && label.all { it.isDigit() }) {
-                    "REVERPLAY ${label.takeLast(2)}"
+                    "reverplay '${label.takeLast(2)}"
                 } else {
-                    "REVERPLAY · $label"
+                    "reverplay · ${label.lowercase()}"
                 },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W700,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Light),
                 color = Color.White,
                 modifier = Modifier.weight(1f),
             )
-            // The mark and the word together, the way the card carries it.
             Icon(
                 painter = painterResource(R.drawable.ic_logo),
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(width = 26.dp, height = 17.dp),
+                tint = ZunePink,
+                modifier = Modifier.size(width = 24.dp, height = 16.dp),
             )
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
-                text = "Mumixic",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W700,
-                color = Color.White.copy(alpha = 0.9f),
+                text = "mumixic",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Light),
+                color = Color.White.copy(alpha = 0.92f),
             )
         }
     }
@@ -435,14 +425,13 @@ private fun Segment(fraction: Float, modifier: Modifier = Modifier) {
     Box(
         modifier
             .height(2.5.dp)
-            .clip(RoundedCornerShape(2.dp))
-            .background(Color.White.copy(alpha = 0.28f)),
+            .background(Color.White.copy(alpha = 0.25f), RectangleShape),
     ) {
         Box(
             Modifier
                 .fillMaxWidth(fraction.coerceIn(0f, 1f))
                 .height(2.5.dp)
-                .background(Color.White),
+                .background(ZunePink),
         )
     }
 }
@@ -489,8 +478,9 @@ private fun StoryPage(
             Box(
                 Modifier
                     .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.18f))
+                    .metroTilt(maxAngle = 4f)
+                    .background(ZunePink, RectangleShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.35f), RectangleShape)
                     .clickable { onShare(page) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -606,11 +596,11 @@ private fun ColumnScope.Leaderboard(
 ) {
     val context = LocalContext.current
     val lead = rows.firstOrNull() ?: return
-    val shape = if (circular) CircleShape else RoundedCornerShape(10.dp)
+    val shape = RectangleShape
     Headline(headline)
     Spacer(Modifier.height(18.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Cover(lead.artworkUrl, lead.title, 116.dp, shape, HEADER_ART_PX, elevated = true)
+        Cover(lead.artworkUrl, lead.title, 116.dp, shape, HEADER_ART_PX, elevated = false)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -871,12 +861,12 @@ private fun ArtworkCollage(summary: ReplaySummary, modifier: Modifier = Modifier
                 url = url,
                 fallbackText = "",
                 size = size,
-                shape = RoundedCornerShape(4.dp),
+                shape = RectangleShape,
                 px = CARD_ART_PX,
                 modifier = Modifier
                     .offset(x = w * position.first, y = h * position.second)
                     .rotate(angle),
-                elevated = true,
+                elevated = false,
             )
         }
         faces.forEachIndexed { index, url ->
@@ -885,10 +875,10 @@ private fun ArtworkCollage(summary: ReplaySummary, modifier: Modifier = Modifier
                 url = url,
                 fallbackText = "",
                 size = size,
-                shape = CircleShape,
+                shape = RectangleShape,
                 px = CARD_ART_PX,
                 modifier = Modifier.offset(x = w * position.first, y = h * position.second),
-                elevated = true,
+                elevated = false,
             )
         }
     }

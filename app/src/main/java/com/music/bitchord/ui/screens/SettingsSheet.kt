@@ -8,13 +8,9 @@ import android.media.audiofx.AudioEffect
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.togetherWith
-import com.music.bitchord.ui.components.metroPageTurn
+import com.music.bitchord.ui.components.MetroPageContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -105,13 +101,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -136,7 +131,6 @@ import com.music.bitchord.ui.theme.MetroExpoIn
 import com.music.bitchord.ui.theme.MetroExpoOut
 import com.music.bitchord.ui.theme.ZunePink
 import com.music.bitchord.ui.theme.metroTilt
-import com.music.bitchord.ui.theme.metroTurnstileEnter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -178,6 +172,7 @@ import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.MetroAnimationSpeed
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.NowPlayingMode
 import com.music.bitchord.playback.AudioOutputStatus
@@ -245,6 +240,7 @@ fun SettingsScreen(
     val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
     val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val metroAnimationSpeed by AppSettings.metroAnimationSpeed.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val showNavBarDock by AppSettings.showNavBarDock.collectAsStateWithLifecycle()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
@@ -971,6 +967,20 @@ fun SettingsScreen(
 
         if (showAdvanced || showAppearanceGroup) {
             SearchableSettingsGroup(search, header = "Interface & animations") {
+                val animSpeedTitle = "Metro animation speed"
+                row(animSpeedTitle, "animation", "speed", "motion", "metro", "slow", "normal", "fast") {
+                    SettingsRow(
+                        icon = Icons.Rounded.Tune,
+                        title = animSpeedTitle,
+                        subtitle = "${metroAnimationSpeed.label.lowercase(Locale.ROOT)} · page turns, tabs & tiles",
+                    )
+                    SegmentedControl(
+                        options = MetroAnimationSpeed.entries.map { it.label.lowercase(Locale.ROOT) },
+                        selectedIndex = MetroAnimationSpeed.entries.indexOf(metroAnimationSpeed),
+                        onSelect = { AppSettings.setMetroAnimationSpeed(MetroAnimationSpeed.entries[it]) },
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
                 val reduceAnimationTitle = stringResource(R.string.reduce_animation)
                 row(reduceAnimationTitle, "motion") {
                     SettingsRow(
@@ -1597,13 +1607,13 @@ fun SettingsScreen(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
         )
 
-        AnimatedContent(
+        MetroPageContent(
             targetState = selectedHubGroup to isSearching,
-            transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+            depth = if (isSearching) 2 else if (selectedHubGroup != null) 1 else 0,
             label = "settingsSubpageTurnstile",
             modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) { (group, searchingNow) ->
-            Box(metroPageTurn(Modifier.fillMaxSize())) {
+        ) { (group, searchingNow), layer ->
+            Box(layer) {
             if (searchingNow) {
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -1683,13 +1693,11 @@ fun SettingsScreen(
                                     .verticalScroll(pageScrolls[0])
                                     .padding(top = 4.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp),
                             ) {
-                                hubEntries.forEachIndexed { index, (cat, icon, summary) ->
+                                hubEntries.forEach { (cat, icon, summary) ->
                                     MetroHubGroupRow(
                                         icon = icon,
                                         title = cat.label,
                                         subtitle = summary,
-                                        index = index,
-                                        triggerKey = "hub_${pagerState.settledPage}_${selectedHubGroup == null}",
                                         onClick = { selectedHubGroup = cat },
                                     )
                                 }
@@ -2634,21 +2642,18 @@ internal fun SettingsGroup(
 
 /**
  * Windows Phone 8 / Metro settings hub row: crisp icon beside ultra-light title + muted subtitle,
- * animated with staggered Metro Turnstile entrance and interactive 3D tilt.
+ * with interactive press tilt.
  */
 @Composable
 private fun MetroHubGroupRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    index: Int,
-    triggerKey: Any?,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .metroTurnstileEnter(index = index, triggerKey = triggerKey)
             .metroTilt(maxAngle = 2.5f, pressScale = 0.985f)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 14.dp),

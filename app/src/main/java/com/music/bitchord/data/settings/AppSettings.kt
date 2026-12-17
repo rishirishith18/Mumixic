@@ -109,6 +109,13 @@ enum class ThemeMode(val label: String) {
     SYSTEM("System"), LIGHT("Light"), DARK("Dark")
 }
 
+/** Multiplier for Metro UI page turns, pivots, drawers and tilt transitions. */
+enum class MetroAnimationSpeed(val label: String, val scale: Float) {
+    SLOW("Slow", 1.75f),
+    NORMAL("Normal", 1.0f),
+    FAST("Fast", 0.58f),
+}
+
 /**
  * Which of the equaliser's two tabs is driving the sound.
  *
@@ -380,6 +387,9 @@ object AppSettings {
 
     /** Freezes the main player's mesh gradient instead of letting it drift/crossfade. */
     val reduceAnimation = MutableStateFlow(false)
+
+    /** Global speed preset for Metro UI transitions (Slow / Normal / Fast). */
+    val metroAnimationSpeed = MutableStateFlow(MetroAnimationSpeed.NORMAL)
 
     /**
      * Whether the welcome pages (party name, then YouTube sign-in) have been
@@ -894,6 +904,11 @@ object AppSettings {
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
+        metroAnimationSpeed.value = runCatching {
+            MetroAnimationSpeed.valueOf(
+                prefs.getString(KEY_METRO_ANIMATION_SPEED, null) ?: MetroAnimationSpeed.NORMAL.name,
+            )
+        }.getOrDefault(MetroAnimationSpeed.NORMAL)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, true)
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
@@ -1299,6 +1314,11 @@ object AppSettings {
         val editor = prefs.edit().putBoolean(KEY_REDUCE_ANIMATION, value)
         if (value) editor.putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         editor.apply()
+    }
+
+    fun setMetroAnimationSpeed(value: MetroAnimationSpeed) {
+        metroAnimationSpeed.value = value
+        prefs.edit().putString(KEY_METRO_ANIMATION_SPEED, value.name).apply()
     }
 
     fun setOnboardingComplete() {
@@ -2119,6 +2139,7 @@ object AppSettings {
     private const val KEY_NERD_STATS = "show_nerd_stats"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
+    private const val KEY_METRO_ANIMATION_SPEED = "metro_animation_speed"
     private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"
     private const val KEY_PERFORMANCE_REFRESH_RATE = "performance_refresh_rate"

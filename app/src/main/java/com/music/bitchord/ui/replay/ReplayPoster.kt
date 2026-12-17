@@ -11,9 +11,11 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
+import com.music.bitchord.ui.theme.metroAccentState
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -304,13 +306,18 @@ internal fun drawBackdrop(
     height: Float = POSTER_H.toFloat(),
     backgroundArt: List<Bitmap> = emptyList(),
 ) {
-    val colors = paletteOf(lead).map { rotated(it, hue) }
-    canvas.drawColor(dimmed(colors.first()))
+    val accentColor = activeAccentColor()
+    canvas.drawColor(0xFF0A0A0D.toInt())
 
-    // Draw clean Windows Phone Metro album/artist tile mosaic in the background
+    // Draw clean Metro album/artist square tile mosaic in the background (sharp 0f corners)
     if (backgroundArt.isNotEmpty()) {
         val artPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            alpha = 95
+            alpha = 78
+        }
+        val tileStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            color = 0x26FFFFFF
         }
         val layoutAnchors = listOf(
             Triple(0.04f, 0.08f, 320f),
@@ -325,7 +332,6 @@ internal fun drawBackdrop(
             val x = POSTER_W * fx
             val y = height * fy
             val rect = RectF(x, y, x + size, y + size)
-            val corner = 4f
             val scale = maxOf(size / bmp.width.toFloat(), size / bmp.height.toFloat())
             val matrix = Matrix().apply {
                 setScale(scale, scale)
@@ -335,50 +341,44 @@ internal fun drawBackdrop(
                 setLocalMatrix(matrix)
             }
             artPaint.shader = shader
-            canvas.drawRoundRect(rect, corner, corner, artPaint)
+            canvas.drawRect(rect, artPaint)
+            canvas.drawRect(rect, tileStroke)
             artPaint.shader = null
         }
     }
 
-    val anchors = listOf(
-        0.20f to 0.16f,
-        0.84f to 0.22f,
-        0.76f to 0.66f,
-        0.18f to 0.78f,
-    )
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    colors.forEachIndexed { index, color ->
-        val (fx, fy) = anchors[index]
-        val cx = POSTER_W * fx
-        val cy = height * fy
-        val radius = POSTER_W * 0.95f
-        paint.shader = RadialGradient(
-            cx,
-            cy,
-            radius,
-            intArrayOf(
-                ColorUtils.setAlphaComponent(color, 200),
-                ColorUtils.setAlphaComponent(color, 0),
-            ),
-            floatArrayOf(0f, 1f),
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawCircle(cx, cy, radius, paint)
-    }
+    val glowRadius = POSTER_W * 0.85f
+    paint.shader = RadialGradient(
+        POSTER_W * 0.85f,
+        height * 0.16f,
+        glowRadius,
+        intArrayOf(
+            ColorUtils.setAlphaComponent(accentColor, 95),
+            ColorUtils.setAlphaComponent(accentColor, 0),
+        ),
+        floatArrayOf(0f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    canvas.drawCircle(POSTER_W * 0.85f, height * 0.16f, glowRadius, paint)
     paint.shader = null
 
-    // Ink, weighted to keep typography, stats and charts perfectly readable
+    // Ink scrim for crisp Metro contrast
     paint.shader = android.graphics.LinearGradient(
         0f,
         0f,
         0f,
         height,
-        intArrayOf(0x7A000000.toInt(), 0x55000000, 0xD4000000.toInt()),
+        intArrayOf(0x99000000.toInt(), 0x7A000000, 0xEC000000.toInt()),
         floatArrayOf(0f, 0.45f, 1f),
         Shader.TileMode.CLAMP,
     )
     canvas.drawRect(0f, 0f, POSTER_W.toFloat(), height, paint)
     paint.shader = null
+
+    // Crisp Metro accent bar pinned flush across the top edge
+    val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentColor }
+    canvas.drawRect(0f, 0f, POSTER_W.toFloat(), 10f, barPaint)
 }
 
 /**
@@ -439,24 +439,22 @@ private fun drawHeader(
     } else {
         "reverplay · ${label.lowercase(Locale.getDefault())}"
     }
+    val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = activeAccentColor() }
+    canvas.drawRect(MARGIN, 74f, MARGIN + 8f, 198f, accentPaint)
 
-    // Top Left: Title ("reverplay '26") in clean light Metro scale
-    val titlePaint = type.heading(56f, 0xFFFFFFFF.toInt()).apply {
-        setShadowLayer(8f, 0f, 3f, 0x99000000.toInt())
-    }
-    canvas.drawText(ellipsised(title, titlePaint, CONTENT_W), MARGIN, 128f, titlePaint)
+    // Top Left: lowercase Metro title ("reverplay '26")
+    val titlePaint = type.heading(66f, 0xFFFFFFFF.toInt())
+    canvas.drawText(ellipsised(title, titlePaint, CONTENT_W - 28f), MARGIN + 26f, 134f, titlePaint)
 
-    // Second Row: User's Name / Holder cleanly below
+    // Second Row: lowercase user credit cleanly below
     val credit = listOfNotNull(
         holder.ifBlank { context.getString(R.string.default_replay_holder) },
         memberSince?.let { context.getString(R.string.member_since_value, it) },
     ).joinToString(" · ")
-    val userPaint = type.label(30f, 0xEEFFFFFF.toInt(), tracking = 0.04f).apply {
-        setShadowLayer(6f, 0f, 2f, 0x99000000.toInt())
-    }
-    canvas.drawText(ellipsised(credit.lowercase(Locale.ROOT), userPaint, CONTENT_W), MARGIN, 190f, userPaint)
+    val userPaint = type.label(30f, 0xD9FFFFFF.toInt(), tracking = 0.04f)
+    canvas.drawText(ellipsised(credit.lowercase(Locale.ROOT), userPaint, CONTENT_W - 28f), MARGIN + 26f, 190f, userPaint)
 
-    return 290f
+    return 280f
 }
 
 private fun drawTotals(
@@ -466,26 +464,29 @@ private fun drawTotals(
     summary: ReplaySummary,
     top: Float,
 ): Float {
+    val accentColor = activeAccentColor()
     canvas.drawText(
         formatMinutes(summary.totalMs),
         MARGIN,
         top + 120f,
-        type.heading(148f, Color.WHITE),
+        type.heading(152f, Color.WHITE),
     )
     canvas.drawText(
-        context.getString(R.string.minutes_listened).uppercase(context.resources.configuration.locales[0]),
+        context.getString(R.string.minutes_listened).lowercase(context.resources.configuration.locales[0]),
         MARGIN,
-        top + 176f,
-        type.label(30f, 0xB3FFFFFF.toInt(), tracking = 0.14f),
+        top + 178f,
+        type.label(32f, accentColor, tracking = 0.06f),
     )
     canvas.drawText(
-        "${context.replayCount(summary.totalPlays, R.plurals.replay_play_count)} · " +
+        ("${context.replayCount(summary.totalPlays, R.plurals.replay_play_count)} · " +
             "${context.replayCount(summary.distinctSongs, R.plurals.replay_song_count)} · " +
-            context.replayCount(summary.distinctArtists, R.plurals.replay_artist_count),
+            context.replayCount(summary.distinctArtists, R.plurals.replay_artist_count)).lowercase(Locale.getDefault()),
         MARGIN,
-        top + 232f,
-        type.body(30f, 0x99FFFFFF.toInt()),
+        top + 230f,
+        type.body(28f, 0x99FFFFFF.toInt()),
     )
+    val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2EFFFFFF; strokeWidth = 2f }
+    canvas.drawLine(MARGIN, top + 266f, POSTER_W - MARGIN, top + 266f, rule)
     return top + 320f
 }
 
@@ -551,7 +552,7 @@ private fun drawRow(
         row.rank.toString(),
         x,
         y + ART * 0.68f,
-        type.heading(34f, if (row.rank == 1) ACCENT else 0x73FFFFFF),
+        type.heading(36f, if (row.rank == 1) activeAccentColor() else 0x73FFFFFF),
     )
     val artX = x + 44f
     val art = row.artworkUrl?.let { covers[it] }
@@ -603,27 +604,42 @@ private fun drawAlbums(
 private fun drawGenres(canvas: Canvas, context: Context, type: Fonts, summary: ReplaySummary, top: Float) {
     val genres = summary.genreRows(POSTER_GENRES)
     if (genres.isEmpty()) return
+    val accentColor = activeAccentColor()
     canvas.drawText(
-        context.getString(R.string.top_genres).uppercase(context.resources.configuration.locales[0]),
+        context.getString(R.string.top_genres).lowercase(context.resources.configuration.locales[0]),
         MARGIN,
         top,
-        type.label(28f, 0xB3FFFFFF.toInt(), tracking = 0.16f),
+        type.label(30f, 0xB3FFFFFF.toInt(), tracking = 0.06f),
     )
     val paint = type.body(32f, Color.WHITE, bold = true)
-    val chip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF }
+    val tileFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1AFFFFFF }
+    val tileStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f
+        color = 0x44FFFFFF
+    }
+    val tileAccent = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentColor }
     var x = MARGIN
-    val y = top + 44f
+    val y = top + 40f
     genres.forEach { genre ->
-        val width = paint.measureText(genre.title) + 44f
+        val label = genre.title.lowercase(Locale.getDefault())
+        val width = paint.measureText(label) + 52f
         if (x + width > POSTER_W - MARGIN) return
-        canvas.drawRoundRect(RectF(x, y, x + width, y + 62f), 31f, 31f, chip)
-        canvas.drawText(genre.title, x + 22f, y + 42f, paint)
+        val rect = RectF(x, y, x + width, y + 62f)
+        canvas.drawRect(rect, tileFill)
+        canvas.drawRect(rect, tileStroke)
+        canvas.drawRect(x, y, x + 7f, y + 62f, tileAccent)
+        canvas.drawText(label, x + 24f, y + 42f, paint)
         x += width + 14f
     }
 }
 
 private fun drawFooter(canvas: Canvas, context: Context, type: Fonts) {
-    val baseline = POSTER_H - 64f
+    val lineY = POSTER_H - 120f
+    val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2EFFFFFF; strokeWidth = 2f }
+    canvas.drawLine(MARGIN, lineY, POSTER_W - MARGIN, lineY, rule)
+
+    val baseline = POSTER_H - 58f
     val footerText = context.getString(R.string.counted_on_device_with_bitchord).lowercase(Locale.getDefault())
     canvas.drawText(
         footerText,
@@ -632,10 +648,8 @@ private fun drawFooter(canvas: Canvas, context: Context, type: Fonts) {
         type.label(24f, 0xB3FFFFFF.toInt(), tracking = 0.03f),
     )
 
-    // Mumixic icon and brand mark positioned cleanly downward in the bottom-right footer
-    val brand = type.heading(36f, 0xFFFFFFFF.toInt()).apply {
+    val brand = type.heading(38f, 0xFFFFFFFF.toInt()).apply {
         textAlign = Paint.Align.RIGHT
-        setShadowLayer(6f, 0f, 2f, 0x80000000.toInt())
     }
     val wordWidth = brand.measureText("mumixic")
     val brandRight = POSTER_W - MARGIN
@@ -646,11 +660,7 @@ private fun drawFooter(canvas: Canvas, context: Context, type: Fonts) {
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
 
-/**
- * A cover, cropped square and rounded — or, where one never loaded, the same
- * lettered stand-in the lists use, so a missing sleeve is a deliberate-looking
- * tile rather than a hole.
- */
+/** Sharp 0dp Metro square tile (never rounded) with deterministic color stand-in when uncached. */
 internal fun drawArtwork(
     canvas: Canvas,
     bitmap: Bitmap?,
@@ -658,10 +668,9 @@ internal fun drawArtwork(
     x: Float,
     y: Float,
     size: Float,
-    circular: Boolean,
+    @Suppress("UNUSED_PARAMETER") circular: Boolean,
 ) {
     val bounds = RectF(x, y, x + size, y + size)
-    val radius = if (circular) size / 2f else size * 0.03f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     if (bitmap != null) {
         val scale = size / minOf(bitmap.width, bitmap.height).toFloat()
@@ -674,12 +683,12 @@ internal fun drawArtwork(
         }
         paint.shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
             .apply { setLocalMatrix(matrix) }
-        canvas.drawRoundRect(bounds, radius, radius, paint)
+        canvas.drawRect(bounds, paint)
         paint.shader = null
     } else {
         val hue = (fallback.hashCode().toFloat() % 360f + 360f) % 360f
         paint.color = ColorUtils.HSLToColor(floatArrayOf(hue, 0.55f, 0.45f))
-        canvas.drawRoundRect(bounds, radius, radius, paint)
+        canvas.drawRect(bounds, paint)
     }
 }
 
@@ -834,7 +843,7 @@ private const val CARD_ROWS = 5
 private const val COLUMN_GAP = 36f
 private const val ROW_HEIGHT = 116f
 private const val ART = 84f
-private const val ACCENT = 0xFFFA2D48.toInt()
+private fun activeAccentColor(): Int = metroAccentState.value.toArgb()
 
 private const val POSTER_ROWS = 5
 private const val POSTER_ALBUMS = 3

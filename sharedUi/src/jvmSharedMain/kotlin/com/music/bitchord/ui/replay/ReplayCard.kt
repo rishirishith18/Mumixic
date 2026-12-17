@@ -27,7 +27,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroTilt
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -67,51 +70,45 @@ fun ReplayCreditCard(
     Box(
         modifier = modifier
             .aspectRatio(CARD_RATIO)
-            .shadow(16.dp, CardShape, clip = false)
+            .metroTilt(maxAngle = 3.5f)
             .clip(CardShape)
             .border(
                 width = 1.dp,
-                brush = Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.25f),
-                        Color.White.copy(alpha = 0.08f),
-                        Color.White.copy(alpha = 0.18f),
-                    ),
-                ),
+                color = Color.White.copy(alpha = 0.28f),
                 shape = CardShape,
             )
             .clickable(onClick = onClick),
     ) {
-        // Background: Album/artist artwork with soft blur and mesh overlay
+        // Sharp Metro album/artist artwork backdrop with gradient scrim (no blurry halo)
         if (artworkUrl != null) {
             coil3.compose.AsyncImage(
                 model = artworkUrl,
                 contentDescription = null,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(20.dp),
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
-            MeshGradientBackground(
-                palette = palette,
-                trackKey = label,
-                blurRadius = 36.dp,
-                animated = false,
-            )
+            Box(Modifier.fillMaxSize().background(Color(0xFF141418)))
         }
 
-        // Contrast and vibrancy gradient scrim
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.35f),
-                        0.50f to Color.Black.copy(alpha = 0.55f),
-                        1.0f to Color.Black.copy(alpha = 0.85f),
+                        0.0f to Color.Black.copy(alpha = 0.52f),
+                        0.50f to Color.Black.copy(alpha = 0.68f),
+                        1.0f to Color.Black.copy(alpha = 0.90f),
                     ),
                 ),
+        )
+
+        // Sharp Metro left accent stripe
+        Box(
+            Modifier
+                .width(4.dp)
+                .fillMaxSize()
+                .background(ZunePink),
         )
 
         Column(
@@ -151,13 +148,13 @@ fun ReplayCreditCard(
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
-                        text = "Mumixic",
+                        text = "mumixic",
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 13.5.sp,
-                            letterSpacing = 0.4.sp,
+                            fontWeight = FontWeight.Light,
+                            fontSize = 14.sp,
+                            letterSpacing = (-0.2).sp,
                         ),
-                        color = Color.White,
+                        color = ZunePink,
                     )
                 }
             }
@@ -314,7 +311,7 @@ fun InitialTile(text: String, size: Dp, shape: Shape) {
     }
 }
 
-private val CardShape = RoundedCornerShape(2.dp)
+private val CardShape = RectangleShape
 
 /** Whose card it is when there is no signed-in account to name. */
 

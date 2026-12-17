@@ -31,10 +31,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +50,6 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,7 +60,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
 /** Signature Zune & Windows Phone Metro accent colors. */
 val ZuneOrange = Color(0xFFF17A22)
@@ -172,6 +169,11 @@ val MetroExpoIn = CubicBezierEasing(0.70f, 0.0f, 0.90f, 0.30f)
 /** Allows disabling Metro motion globally when "Reduce animations" is active. */
 val LocalMetroReduceMotion = compositionLocalOf { false }
 
+/** Global multiplier for Metro animation durations (`Slow`, `Normal`, `Fast`). */
+val LocalMetroAnimationScale = compositionLocalOf { 1.0f }
+
+fun metroDuration(baseMs: Int, scale: Float): Int = (baseMs * scale).toInt().coerceAtLeast(1)
+
 /**
  * Windows Phone / Zune 3D press-tilt modifier.
  *
@@ -185,6 +187,7 @@ fun Modifier.metroTilt(
     pressScale: Float = 0.972f,
 ): Modifier = composed {
     val reduceMotion = LocalMetroReduceMotion.current
+    val animScale = LocalMetroAnimationScale.current
     if (!enabled || reduceMotion) return@composed this
 
     val scope = rememberCoroutineScope()
@@ -193,10 +196,14 @@ fun Modifier.metroTilt(
     var normY by remember { mutableFloatStateOf(0f) }
     var size by remember { mutableStateOf(IntSize.Zero) }
 
-    val tiltSpec = remember {
+    val tiltSpec = remember(animScale) {
         spring<Float>(
             dampingRatio = 0.78f,
-            stiffness = Spring.StiffnessHigh,
+            stiffness = when {
+                animScale > 1.3f -> Spring.StiffnessMediumLow
+                animScale < 0.8f -> Spring.StiffnessHigh
+                else -> Spring.StiffnessMedium
+            },
         )
     }
 
@@ -232,41 +239,6 @@ fun Modifier.metroTilt(
             rotationY = normX * maxAngle * p
             cameraDistance = 12f * density
         }
-}
-
-/**
- * Staggered Metro Turnstile entrance animation for rows, tiles, and menu items.
- * Swings gently into place around the left edge with exponential deceleration.
- */
-fun Modifier.metroTurnstileEnter(
-    index: Int,
-    triggerKey: Any? = Unit,
-    enabled: Boolean = true,
-): Modifier = composed {
-    val reduceMotion = LocalMetroReduceMotion.current
-    if (!enabled || reduceMotion) return@composed this
-
-    val progress = remember(triggerKey) { Animatable(0f) }
-    val density = LocalDensity.current
-
-    LaunchedEffect(triggerKey) {
-        val delayMs = (index.coerceIn(0, 5) * 16L)
-        if (delayMs > 0L) delay(delayMs)
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 220, easing = MetroExpoOut),
-        )
-    }
-
-    val slidePx = with(density) { 16.dp.toPx() }
-    this.graphicsLayer {
-        val p = progress.value
-        alpha = p
-        rotationY = (1f - p) * 22f
-        translationX = (1f - p) * slidePx
-        transformOrigin = TransformOrigin(0f, 0.5f)
-        cameraDistance = 14f * density.density
-    }
 }
 
 /** Rank of a title's Zune Jump bucket (`#` = 0, `A`..`Z` = 1..26, `~` = 27) for contiguous alphabetical sorting. */
@@ -318,13 +290,14 @@ fun ZuneJumpListOverlay(
     hintText: String = "tap a letter to jump",
 ) {
     val reduceMotion = LocalMetroReduceMotion.current
+    val animScale = LocalMetroAnimationScale.current
 
     AnimatedVisibility(
         visible = visible,
-        enter = if (reduceMotion) fadeIn(tween(1)) else fadeIn(tween(180, easing = MetroExpoOut)) +
-            scaleIn(initialScale = 0.94f, animationSpec = tween(200, easing = MetroExpoOut)),
-        exit = if (reduceMotion) fadeOut(tween(1)) else fadeOut(tween(130, easing = MetroExpoIn)) +
-            scaleOut(targetScale = 0.95f, animationSpec = tween(130, easing = MetroExpoIn)),
+        enter = if (reduceMotion) fadeIn(tween(1)) else fadeIn(tween(metroDuration(250, animScale), easing = MetroExpoOut)) +
+            scaleIn(initialScale = 0.94f, animationSpec = tween(metroDuration(270, animScale), easing = MetroExpoOut)),
+        exit = if (reduceMotion) fadeOut(tween(1)) else fadeOut(tween(metroDuration(180, animScale), easing = MetroExpoIn)) +
+            scaleOut(targetScale = 0.95f, animationSpec = tween(metroDuration(180, animScale), easing = MetroExpoIn)),
         modifier = modifier,
     ) {
         Box(

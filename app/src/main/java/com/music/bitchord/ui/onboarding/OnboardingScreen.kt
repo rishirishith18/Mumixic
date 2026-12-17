@@ -94,7 +94,9 @@ import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.ic_google_g
 import com.music.bitchord.sharedui.resources.ic_logo
 import com.music.bitchord.ui.theme.MetroAccentGrid
+import com.music.bitchord.ui.theme.LocalMetroAnimationScale
 import com.music.bitchord.ui.theme.MetroExpoOut
+import com.music.bitchord.ui.theme.metroDuration
 import com.music.bitchord.ui.theme.ZunePink
 import com.music.bitchord.ui.theme.metroTilt
 import kotlinx.coroutines.delay
@@ -138,14 +140,17 @@ fun OnboardingScreen(
         // Full-screen animated album cover tile mosaic dimmed behind OLED scrim
         OnboardingAlbumWallBackdrop(Modifier.fillMaxSize())
 
+        val animScale = LocalMetroAnimationScale.current
         AnimatedContent(
             targetState = page,
             transitionSpec = {
                 val forward = targetState >= initialState
-                val slide = tween<IntOffset>(durationMillis = 360, easing = MetroExpoOut)
-                (slideInHorizontally(slide) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(280, 60)))
+                val slide = tween<IntOffset>(durationMillis = metroDuration(420, animScale), easing = MetroExpoOut)
+                (slideInHorizontally(slide) { if (forward) it / 3 else -it / 3 } +
+                    fadeIn(tween(metroDuration(320, animScale), metroDuration(60, animScale))))
                     .togetherWith(
-                        slideOutHorizontally(slide) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(180)),
+                        slideOutHorizontally(slide) { if (forward) -it / 3 else it / 3 } +
+                            fadeOut(tween(metroDuration(220, animScale))),
                     )
             },
             label = "metroOnboardingPage",

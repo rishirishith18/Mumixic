@@ -45,7 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.sp
+import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroTilt
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -104,9 +110,12 @@ fun ReplayShareSheet(
             .padding(bottom = 20.dp),
     ) {
         Text(
-            text = stringResource(R.string.share_my_replay),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.W800,
+            text = stringResource(R.string.share_my_replay).lowercase(Locale.ROOT),
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Thin,
+                letterSpacing = (-1.0).sp,
+            ),
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(bottom = 4.dp),
         )
@@ -116,7 +125,7 @@ fun ReplayShareSheet(
             } else {
                 stringResource(R.string.replay_share_card_description)
             },
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Light),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
@@ -129,7 +138,8 @@ fun ReplayShareSheet(
                 .fillMaxWidth(0.48f)
                 .align(Alignment.CenterHorizontally)
                 .aspectRatio(9f / 16f)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RectangleShape)
+                .border(1.5.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.25f), RectangleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
@@ -215,29 +225,20 @@ internal fun ShareAction(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val background = when {
-        accent -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.surfaceVariant
-    }
-    val foreground = when {
-        accent -> MaterialTheme.colorScheme.onPrimary
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+    val background = if (accent) ZunePink else MaterialTheme.colorScheme.surface
+    val foreground = if (accent) Color.White else MaterialTheme.colorScheme.onSurface
+    val borderColor = if (accent) ZunePink else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f)
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .metroTilt(enabled = enabled, maxAngle = 3.5f)
+            .clip(RectangleShape)
+            .border(1.5.dp, borderColor.copy(alpha = if (enabled) 1f else 0.4f), RectangleShape)
             .background(background.copy(alpha = if (enabled) 1f else 0.4f))
             .clickable(enabled = enabled, onClick = onClick)
-            // The sides carried nothing but the label's own advance, so the
-            // words sat against the pill's edges; the vertical rhythm is the
-            // one the Replay's buttons use.
-            .padding(horizontal = 18.dp, vertical = 15.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The icon and the word crossfade rather than swap on a frame, so the
-        // change reads as the button settling into its new state instead of
-        // flickering between two unrelated ones.
         Crossfade(targetState = saved, label = "shareAction") { isSaved ->
             Row(
                 horizontalArrangement = Arrangement.Center,
@@ -251,9 +252,9 @@ internal fun ShareAction(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = if (isSaved) (savedLabel ?: label) else label,
+                    text = (if (isSaved) (savedLabel ?: label) else label).lowercase(Locale.ROOT),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.W700,
+                    fontWeight = FontWeight.Normal,
                     color = foreground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

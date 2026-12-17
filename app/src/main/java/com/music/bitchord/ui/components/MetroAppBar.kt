@@ -56,9 +56,11 @@ import androidx.compose.ui.unit.sp
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
+import com.music.bitchord.ui.theme.LocalMetroAnimationScale
 import com.music.bitchord.ui.theme.MetroExpoIn
 import com.music.bitchord.ui.theme.MetroExpoOut
 import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroDuration
 import com.music.bitchord.ui.theme.metroTilt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
@@ -168,16 +170,17 @@ fun MetroAppBar(
         }
 
         // Expandable WP7 AppBar drawer with lowercase menu items
+        val animScale = LocalMetroAnimationScale.current
         AnimatedVisibility(
             visible = expanded,
             enter = expandVertically(
-                animationSpec = tween(220, easing = MetroExpoOut),
+                animationSpec = tween(metroDuration(280, animScale), easing = MetroExpoOut),
                 expandFrom = Alignment.Bottom,
-            ) + fadeIn(tween(180)),
+            ) + fadeIn(tween(metroDuration(230, animScale))),
             exit = shrinkVertically(
-                animationSpec = tween(170, easing = MetroExpoIn),
+                animationSpec = tween(metroDuration(210, animScale), easing = MetroExpoIn),
                 shrinkTowards = Alignment.Bottom,
-            ) + fadeOut(tween(140)),
+            ) + fadeOut(tween(metroDuration(170, animScale))),
         ) {
             Column(
                 modifier = Modifier

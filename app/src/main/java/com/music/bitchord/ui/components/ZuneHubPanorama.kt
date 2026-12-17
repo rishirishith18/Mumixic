@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -49,7 +49,6 @@ import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.theme.ZunePink
 import com.music.bitchord.ui.theme.metroTilt
-import com.music.bitchord.ui.theme.metroTurnstileEnter
 
 private val hubPageSize = object : PageSize {
     override fun Density.calculateMainAxisPageSize(availableSpace: Int, pageSpacing: Int): Int =
@@ -69,6 +68,7 @@ private val hubPageSize = object : PageSize {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ZuneHubPanorama(
+    pagerState: PagerState,
     currentSong: Song?,
     isPlaying: Boolean,
     homeState: UiState<List<HomeShelf>>,
@@ -100,8 +100,6 @@ fun ZuneHubPanorama(
     }
 
     val hasMosaic = pinItems.isNotEmpty() || historyItems.isNotEmpty()
-    val pageCount = if (hasMosaic) 2 else 1
-    val pagerState = rememberPagerState(pageCount = { pageCount })
     HorizontalPager(
         state = pagerState,
         pageSize = if (hasMosaic) hubPageSize else PageSize.Fill,
@@ -122,38 +120,31 @@ fun ZuneHubPanorama(
                         subtitle = "${currentSong.title} — ${currentSong.artist}",
                         active = true,
                         isPlaying = isPlaying,
-                        index = 0,
                         onClick = onOpenNowPlaying,
                     )
                 }
                 ZuneMenuRow(
                     label = "explore",
-                    index = 1,
                     onClick = onOpenExplore,
                 )
                 ZuneMenuRow(
                     label = "library",
-                    index = 2,
                     onClick = onOpenLibrary,
                 )
                 ZuneMenuRow(
                     label = "search",
-                    index = 3,
                     onClick = onOpenSearch,
                 )
                 ZuneMenuRow(
                     label = "history",
-                    index = 4,
                     onClick = onOpenHistory,
                 )
                 ZuneMenuRow(
                     label = "replay",
-                    index = 5,
                     onClick = onOpenReplay,
                 )
                 ZuneMenuRow(
                     label = "settings",
-                    index = 6,
                     onClick = onOpenSettings,
                 )
             }
@@ -268,7 +259,6 @@ fun ZuneHubPanorama(
 @Composable
 private fun ZuneMenuRow(
     label: String,
-    index: Int,
     onClick: () -> Unit,
     subtitle: String? = null,
     active: Boolean = false,
@@ -278,7 +268,6 @@ private fun ZuneMenuRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .metroTurnstileEnter(index = index, triggerKey = "zune_menu")
             .metroTilt(maxAngle = 3.5f)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

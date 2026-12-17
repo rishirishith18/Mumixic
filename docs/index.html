@@ -36,7 +36,6 @@
         <button type="button" role="tab" id="tab-home" class="pivot-tab" aria-selected="true" focusgroupstart data-panel="panel-home">home</button>
         <button type="button" role="tab" id="tab-presentation" class="pivot-tab" aria-selected="false" data-panel="panel-presentation">presentation</button>
         <button type="button" role="tab" id="tab-gallery" class="pivot-tab" aria-selected="false" data-panel="panel-gallery">gallery</button>
-        <button type="button" role="tab" id="tab-personalize" class="pivot-tab" aria-selected="false" data-panel="panel-personalize">accent</button>
         <button type="button" role="tab" id="tab-download" class="pivot-tab" aria-selected="false" data-panel="panel-download">download</button>
       </div>
     </div>
@@ -64,7 +63,6 @@
             <ul class="hub-jump-list">
               <li><button type="button" class="hub-jump-link metro-tilt" data-switch-tab="tab-presentation">presentation</button></li>
               <li><button type="button" class="hub-jump-link metro-tilt" data-switch-tab="tab-gallery">gallery</button></li>
-              <li><button type="button" class="hub-jump-link metro-tilt" data-switch-tab="tab-personalize">personalize</button></li>
               <li><button type="button" class="hub-jump-link metro-tilt" data-switch-tab="tab-download">download v2.5.0</button></li>
               <li><a class="hub-jump-link metro-tilt" href="https://github.com/rishirishith18/Mumixic/releases/tag/v2.5.0" target="_blank" rel="noopener">github release</a></li>
             </ul>
@@ -140,9 +138,9 @@
 
             <div class="section-label recent-gap">recent highlights</div>
             <div class="feature-tile-pair">
-              <button type="button" class="stat-tile accent-fill metro-tilt" data-switch-tab="tab-personalize">
-                <span class="stat-big">20</span>
-                <span class="stat-label">live accent tiles</span>
+              <button type="button" class="stat-tile accent-fill metro-tilt" data-switch-tab="tab-gallery">
+                <span class="stat-big">05</span>
+                <span class="stat-label">explore screens</span>
               </button>
               <button type="button" class="stat-tile outline-tile metro-tilt" data-switch-tab="tab-download">
                 <span class="stat-big">2.5</span>
@@ -313,46 +311,7 @@
       </div>
     </section>
 
-    <!-- TAB 4: ACCENT PERSONALIZER (Interactive 20-tile Metro color picker mirroring screen-accent.jpg) -->
-    <section id="panel-personalize" role="tabpanel" aria-labelledby="tab-personalize" hidden="until-found" class="pivot-panel">
-      <div class="panel-shell">
-        <div class="split-showcase">
-          <div class="personalize-panel">
-            <p class="eyebrow-caption">personalize · live preview</p>
-            <h2 class="display-sub">accent colour</h2>
-            <p class="body-prose">
-              Tap any tile below to switch the live accent across this page — matching how Mumixic tints tabs, toggles, buttons, and stats on your phone.
-            </p>
-            <div id="accent-grid" class="accent-tile-grid" role="radiogroup" aria-label="Accent colour choices"></div>
-            <p class="active-color-readout">active colour: <strong id="active-color-name">pink</strong></p>
-
-            <div class="speed-preview-box">
-              <div class="speed-header">
-                <span>metro animation speed</span>
-                <div class="segmented-bar" role="group" aria-label="Animation speed preview">
-                  <button type="button" class="seg-btn" data-speed="slow">slow</button>
-                  <button type="button" class="seg-btn active" data-speed="normal">normal</button>
-                  <button type="button" class="seg-btn" data-speed="fast">fast</button>
-                </div>
-              </div>
-              <p class="speed-hint">Controls page-turn and tab glide speed across the app.</p>
-            </div>
-          </div>
-
-          <div class="showcase-media">
-            <figure class="device-frame static-frame">
-              <img src="assets/screen-accent.jpg" alt="Accent colour grid in Mumixic app" width="752" height="596" loading="lazy">
-              <figcaption class="frame-caption">
-                <span>in-app accent settings</span>
-                <button type="button" class="inline-action" data-lightbox="assets/screen-accent.jpg" data-title="accent colour" data-caption="All 20 classic Metro swatches update every screen dynamically.">zoom image</button>
-              </figcaption>
-            </figure>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 5: DOWNLOAD -->
+    <!-- TAB 4: DOWNLOAD -->
     <section id="panel-download" role="tabpanel" aria-labelledby="tab-download" hidden="until-found" class="pivot-panel">
       <div class="panel-shell">
         <p class="eyebrow-caption">android release · ready to install</p>
@@ -437,7 +396,7 @@
     <div id="appbar-drawer" class="appbar-drawer" hidden>
       <a class="drawer-item" href="https://github.com/rishirishith18/Mumixic/releases/download/v2.5.0/Mumixic-2.5.0.apk">download mumixic v2.5.0 apk</a>
       <a class="drawer-item" href="https://github.com/rishirishith18/Mumixic/releases/tag/v2.5.0" target="_blank" rel="noopener">view github release notes</a>
-      <button type="button" class="drawer-item" data-switch-tab="tab-personalize">change accent colour</button>
+      <a class="drawer-item" href="https://github.com/rishirishith18/Mumixic" target="_blank" rel="noopener">open github repository</a>
     </div>
     <div class="appbar-actions">
       <button type="button" class="appbar-circle" data-switch-tab="tab-home" aria-label="Home">
@@ -448,9 +407,6 @@
       </button>
       <button type="button" class="appbar-circle" data-switch-tab="tab-gallery" aria-label="Gallery">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg>
-      </button>
-      <button type="button" class="appbar-circle" data-switch-tab="tab-personalize" aria-label="Accent colour">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
       </button>
       <button type="button" class="appbar-circle" data-switch-tab="tab-download" aria-label="Download">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14"/></svg>

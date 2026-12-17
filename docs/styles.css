@@ -823,82 +823,6 @@ a:focus-visible {
   color: var(--muted);
 }
 
-/* ── Personalize Tab (20 Accent Color Swatches + Animation Speed) ───────── */
-
-.accent-tile-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.65rem;
-  max-inline-size: 460px;
-}
-
-.accent-swatch {
-  aspect-ratio: 1 / 1;
-  border: 2px solid transparent;
-  background: var(--swatch-color);
-  color: #ffffff;
-  font-size: 1.25rem;
-  font-weight: 400;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-
-.accent-swatch[aria-checked="true"] {
-  border-color: #ffffff;
-}
-
-.active-color-readout {
-  margin: 1rem 0 1.4rem;
-  font-size: 0.95rem;
-  color: var(--muted);
-}
-
-.active-color-readout strong {
-  color: var(--accent);
-  font-weight: 400;
-}
-
-.speed-preview-box {
-  background: var(--surface);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  padding: 1rem 1.15rem;
-  max-inline-size: 460px;
-}
-
-.speed-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.segmented-bar {
-  display: inline-flex;
-  border: 1px solid var(--border);
-}
-
-.seg-btn {
-  background: transparent;
-  border: 0;
-  padding: 0.4rem 0.85rem;
-  font-size: 0.9rem;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.seg-btn.active {
-  background: var(--accent);
-  color: #ffffff;
-}
-
-.speed-hint {
-  margin: 0.65rem 0 0;
-  font-size: 0.84rem;
-  color: var(--muted);
-}
-
 /* ── Download Tab ───────────────────────────────────────────────────────── */
 
 .download-grid {
@@ -1136,10 +1060,6 @@ a:focus-visible {
 
   .frame-caption {
     max-inline-size: 280px;
-  }
-
-  .accent-tile-grid {
-    gap: 0.45rem;
   }
 }
 

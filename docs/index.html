@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mumixic — metro ui music player for android</title>
+  <meta name="description" content="Mumixic v2.5.0 is a Metro UI style music player for Android with bold typography, flat live tiles, synchronized lyrics, Reverplay stats, and custom accent colors.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" type="image/png" href="assets/mumixic-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400;500&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">skip to content</a>
+
+  <header class="metro-header">
+    <div class="header-inner">
+      <div class="brand-row">
+        <h1 class="brand-wordmark">mumixic</h1>
+        <div class="brand-badge">
+          <img src="assets/mumixic-logo.png" alt="Mumixic logo mark" width="44" height="44" class="brand-logo" fetchpriority="high">
+          <span class="version-tag">v2.5.0</span>
+        </div>
+      </div>
+
+      <div class="pivot-strip" role="tablist" focusgroup="tablist nomemory" aria-label="Mumixic sections">
+        <button type="button" role="tab" id="tab-home" class="pivot-tab" aria-selected="true" focusgroupstart data-panel="panel-home">home</button>
+        <button type="button" role="tab" id="tab-presentation" class="pivot-tab" aria-selected="false" data-panel="panel-presentation">presentation</button>
+        <button type="button" role="tab" id="tab-gallery" class="pivot-tab" aria-selected="false" data-panel="panel-gallery">gallery</button>
+        <button type="button" role="tab" id="tab-personalize" class="pivot-tab" aria-selected="false" data-panel="panel-personalize">accent</button>
+        <button type="button" role="tab" id="tab-download" class="pivot-tab" aria-selected="false" data-panel="panel-download">download</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="hub-main">
+    <!-- TAB 1: HOME HUB (Mirrors app home screen: left typography menu + right live tiles & video demo) -->
+    <section id="panel-home" role="tabpanel" aria-labelledby="tab-home" tabindex="0" class="pivot-panel">
+      <div class="panel-shell">
+        <div class="home-panorama">
+          <!-- Left hub navigation column matching app home screen -->
+          <div class="hub-column-menu">
+            <p class="eyebrow-caption">metro ui style music player for android</p>
+
+            <button type="button" class="now-playing-banner metro-tilt" data-switch-tab="tab-presentation">
+              <span class="ring-icon accent-ring" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              </span>
+              <span class="banner-copy">
+                <span class="banner-title">watch mumixic in motion</span>
+                <span class="banner-sub">v2.5.0 release showcase — tap to play demo</span>
+              </span>
+            </button>
+
+            <ul class="hub-jump-list">
+              <li><button type="button" class="hub-jump-link metro-tilt" data-switch-tab="tab-presentation">presentation</button></li>
+              <li><button type="button" class="hub-jump-link metro-tilt" data-switch-tab="tab-gallery">gallery</button></li>
+              <li><button type="button" class="hub-jump-link metro-tilt" data-switch-tab="tab-personalize">personalize</button></li>
+              <li><button type="button" class="hub-jump-link metro-tilt" data-switch-tab="tab-download">download v2.5.0</button></li>
+              <li><a class="hub-jump-link metro-tilt" href="https://github.com/rishirishith18/Mumixic/releases/tag/v2.5.0" target="_blank" rel="noopener">github release</a></li>
+            </ul>
+
+            <p class="lead-copy">
+              Bold lowercase typography, crisp flat tiles, dedicated album-art backdrops, and fluid horizontal motion across every screen.
+            </p>
+          </div>
+
+          <!-- Center column: Hero presentation video -->
+          <div class="hub-column-video">
+            <div class="section-label">showcase</div>
+            <figure class="device-frame video-frame">
+              <video
+                id="home-demo-video"
+                controls
+                muted
+                playsinline
+                preload="metadata"
+                width="568"
+                height="848"
+                poster="assets/screen-collage.jpg"
+              >
+                <source src="assets/mumixic-demo.mp4" type="video/mp4">
+                Your browser does not support embedded video playback.
+              </video>
+              <figcaption class="frame-caption">
+                <span>mumixic v2.5.0 walkthrough</span>
+                <button type="button" class="inline-action" data-switch-tab="tab-presentation">expand view</button>
+              </figcaption>
+            </figure>
+          </div>
+
+          <!-- Right column: Pins & Recent Live Tiles -->
+          <div class="hub-column-tiles">
+            <div class="section-label">pins</div>
+            <div class="tile-grid-compact">
+              <button type="button" class="screen-tile wide-tile metro-tilt" data-lightbox="assets/screen-collage.jpg" data-title="welcome back to the music" data-caption="Onboarding mosaic, home navigation drawer, now playing, and explore moods in one unified Metro look.">
+                <img src="assets/screen-collage.jpg" alt="Mumixic Metro UI showcase collage" width="1080" height="1920" loading="eager">
+                <span class="tile-scrim">
+                  <span class="tile-title">metro overview</span>
+                  <span class="tile-sub">sharp tiles &amp; typography</span>
+                </span>
+              </button>
+
+              <button type="button" class="screen-tile metro-tilt" data-lightbox="assets/screen-now-playing.jpg" data-title="now playing &amp; lyrics" data-caption="Focused album cover backdrop stays untouched by app wallpapers and keeps full scale when paused.">
+                <img src="assets/screen-now-playing.jpg" alt="Now Playing screen featuring Blinding Lights" width="736" height="1014" loading="eager">
+                <span class="tile-scrim">
+                  <span class="tile-title">now playing</span>
+                </span>
+              </button>
+
+              <button type="button" class="screen-tile metro-tilt" data-lightbox="assets/screen-explore.jpg" data-title="explore &amp; moods" data-caption="Colorful geometric mood and genre tiles across Chill, Commute, Energize, Feel good, Focus, Gaming, and Party.">
+                <img src="assets/screen-explore.jpg" alt="Explore moods mosaic screen" width="782" height="994" loading="eager">
+                <span class="tile-scrim">
+                  <span class="tile-title">explore</span>
+                </span>
+              </button>
+            </div>
+
+            <div class="section-label recent-gap">recent highlights</div>
+            <div class="feature-tile-pair">
+              <button type="button" class="stat-tile accent-fill metro-tilt" data-switch-tab="tab-personalize">
+                <span class="stat-big">20</span>
+                <span class="stat-label">live accent tiles</span>
+              </button>
+              <button type="button" class="stat-tile outline-tile metro-tilt" data-switch-tab="tab-download">
+                <span class="stat-big">2.5</span>
+                <span class="stat-label">get android app</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Core feature summary grid -->
+        <section class="features-band" aria-label="Key capabilities">
+          <h2 class="band-heading">designed for music lovers</h2>
+          <div class="features-grid">
+            <article class="feature-tile">
+              <span class="tile-accent-bar" aria-hidden="true"></span>
+              <h3>infinite pivot &amp; panorama</h3>
+              <p>Sweep continuously between home, explore, library, and search while your hub title glides overhead without clipping.</p>
+            </article>
+            <article class="feature-tile">
+              <span class="tile-accent-bar" aria-hidden="true"></span>
+              <h3>dedicated now playing</h3>
+              <p>Switch cleanly between cover artwork, live synced lyrics, and up next while keeping your track artwork dedicated in the background.</p>
+            </article>
+            <article class="feature-tile">
+              <span class="tile-accent-bar" aria-hidden="true"></span>
+              <h3>reverplay &amp; share cards</h3>
+              <p>Review weekly, monthly, yearly, and all-time stats, step through Metro stories, and share crisp lyrics or poster cards.</p>
+            </article>
+            <article class="feature-tile">
+              <span class="tile-accent-bar" aria-hidden="true"></span>
+              <h3>stream or play local</h3>
+              <p>Enjoy streaming, offline downloads, local device folders, Listen Together sessions, scrobbling, and customizable audio EQ.</p>
+            </article>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- TAB 2: PRESENTATION (Large Video Theater + Key Highlights) -->
+    <section id="panel-presentation" role="tabpanel" aria-labelledby="tab-presentation" hidden="until-found" class="pivot-panel">
+      <div class="panel-shell">
+        <div class="split-showcase">
+          <div class="showcase-media">
+            <figure class="device-frame presentation-frame">
+              <video
+                id="main-demo-video"
+                controls
+                muted
+                playsinline
+                preload="metadata"
+                width="568"
+                height="848"
+                poster="assets/screen-home.jpg"
+              >
+                <source src="assets/mumixic-demo.mp4" type="video/mp4">
+                Your browser does not support embedded video playback.
+              </video>
+            </figure>
+          </div>
+          <div class="showcase-details">
+            <p class="eyebrow-caption">live presentation</p>
+            <h2 class="display-sub">welcome back to the music.</h2>
+            <p class="body-prose">
+              Every transition in Mumixic follows crisp Metro page turns, subtle touch-tilt feedback, and configurable Slow, Normal, or Fast pacing.
+            </p>
+            <div class="highlight-rows">
+              <div class="highlight-row">
+                <span class="row-index">01</span>
+                <div>
+                  <h3>pure typography hierarchy</h3>
+                  <p>Oversized lowercase headers paired with unboxed lists give your music front-row clarity.</p>
+                </div>
+              </div>
+              <div class="highlight-row">
+                <span class="row-index">02</span>
+                <div>
+                  <h3>flat geometric tiles</h3>
+                  <p>Zero rounded bubble clutter — artwork, playlists, and genre hubs snap cleanly into edge-to-edge grids.</p>
+                </div>
+              </div>
+              <div class="highlight-row">
+                <span class="row-index">03</span>
+                <div>
+                  <h3>steady cover framing</h3>
+                  <p>Album art stays full size even when paused, with dedicated artwork backdrops inside Now Playing.</p>
+                </div>
+              </div>
+            </div>
+            <div class="cta-row">
+              <button type="button" class="metro-btn accent metro-tilt" data-switch-tab="tab-download">download v2.5.0</button>
+              <button type="button" class="metro-btn outline metro-tilt" data-switch-tab="tab-gallery">browse screens</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: GALLERY (All 5 Screenshots with Lightbox Dialog) -->
+    <section id="panel-gallery" role="tabpanel" aria-labelledby="tab-gallery" hidden="until-found" class="pivot-panel">
+      <div class="panel-shell">
+        <p class="eyebrow-caption">tap any screen to inspect full size</p>
+        <h2 class="display-sub">inside mumixic</h2>
+
+        <div class="gallery-grid">
+          <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-collage.jpg" data-title="metro design language" data-caption="Unified Metro experience from welcome screen mosaic and expandable menu drawer to mood tiles and now playing.">
+            <img src="assets/screen-collage.jpg" alt="Mumixic collage featuring Now Playing, Explore, and Welcome screen" width="1080" height="1920" loading="lazy">
+            <span class="gallery-meta">
+              <strong>full experience</strong>
+              <span>onboarding, menu, explore &amp; player</span>
+            </span>
+          </button>
+
+          <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-home.jpg" data-title="home hub &amp; pins" data-caption="Large mumixic gradient header with quick jumps on the left and pinned albums on the right.">
+            <img src="assets/screen-home.jpg" alt="Mumixic Home screen with pins and quick navigation" width="780" height="1196" loading="lazy">
+            <span class="gallery-meta">
+              <strong>home hub</strong>
+              <span>quick jump menu &amp; pinned tiles</span>
+            </span>
+          </button>
+
+          <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-now-playing.jpg" data-title="now playing pivot" data-caption="Swipe seamlessly between now playing, lyrics, and up next over dimmed album artwork.">
+            <img src="assets/screen-now-playing.jpg" alt="Now Playing screen displaying Blinding Lights" width="736" height="1014" loading="lazy">
+            <span class="gallery-meta">
+              <strong>now playing</strong>
+              <span>cover art, lyrics &amp; queue tabs</span>
+            </span>
+          </button>
+
+          <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-explore.jpg" data-title="explore moods" data-caption="Clean edge-to-edge mood and genre grid with live playlist cover backgrounds.">
+            <img src="assets/screen-explore.jpg" alt="Explore screen showing Chill, Commute, Energize, and more mood tiles" width="782" height="994" loading="lazy">
+            <span class="gallery-meta">
+              <strong>explore tiles</strong>
+              <span>curated moods &amp; genre discovery</span>
+            </span>
+          </button>
+
+          <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-accent.jpg" data-title="accent colour grid" data-caption="Pick from 20 Metro accent squares to customize switches, highlights, buttons, and Replay cards.">
+            <img src="assets/screen-accent.jpg" alt="20-tile Accent Colour chooser in Mumixic Settings" width="752" height="596" loading="lazy">
+            <span class="gallery-meta">
+              <strong>personalize</strong>
+              <span>20 accent colors &amp; live theme tint</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ACCENT PERSONALIZER (Interactive 20-tile Metro color picker mirroring screen-accent.jpg) -->
+    <section id="panel-personalize" role="tabpanel" aria-labelledby="tab-personalize" hidden="until-found" class="pivot-panel">
+      <div class="panel-shell">
+        <div class="split-showcase">
+          <div class="personalize-panel">
+            <p class="eyebrow-caption">personalize · live preview</p>
+            <h2 class="display-sub">accent colour</h2>
+            <p class="body-prose">
+              Tap any tile below to switch the live accent across this page — matching how Mumixic tints tabs, toggles, buttons, and stats on your phone.
+            </p>
+            <div id="accent-grid" class="accent-tile-grid" role="radiogroup" aria-label="Accent colour choices"></div>
+            <p class="active-color-readout">active colour: <strong id="active-color-name">pink</strong></p>
+
+            <div class="speed-preview-box">
+              <div class="speed-header">
+                <span>metro animation speed</span>
+                <div class="segmented-bar" role="group" aria-label="Animation speed preview">
+                  <button type="button" class="seg-btn" data-speed="slow">slow</button>
+                  <button type="button" class="seg-btn active" data-speed="normal">normal</button>
+                  <button type="button" class="seg-btn" data-speed="fast">fast</button>
+                </div>
+              </div>
+              <p class="speed-hint">Controls page-turn and tab glide speed across the app.</p>
+            </div>
+          </div>
+
+          <div class="showcase-media">
+            <figure class="device-frame static-frame">
+              <img src="assets/screen-accent.jpg" alt="Accent colour grid in Mumixic app" width="752" height="596" loading="lazy">
+              <figcaption class="frame-caption">
+                <span>in-app accent settings</span>
+                <button type="button" class="inline-action" data-lightbox="assets/screen-accent.jpg" data-title="accent colour" data-caption="All 20 classic Metro swatches update every screen dynamically.">zoom image</button>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: DOWNLOAD -->
+    <section id="panel-download" role="tabpanel" aria-labelledby="tab-download" hidden="until-found" class="pivot-panel">
+      <div class="panel-shell">
+        <p class="eyebrow-caption">android release · ready to install</p>
+        <h2 class="display-sub">download mumixic v2.5.0</h2>
+        <p class="body-prose">
+          Choose the installer built for your Android phone or tablet. If unsure, pick the recommended Universal build.
+        </p>
+
+        <div class="download-grid">
+          <a class="download-tile featured metro-tilt" href="https://github.com/rishirishith18/Mumixic/releases/download/v2.5.0/Mumixic-2.5.0.apk">
+            <span class="dl-tag">recommended</span>
+            <strong>Mumixic v2.5.0 Universal</strong>
+            <span>Works on all Android phones &amp; tablets</span>
+            <span class="dl-arrow">download apk →</span>
+          </a>
+
+          <a class="download-tile metro-tilt" href="https://github.com/rishirishith18/Mumixic/releases/download/v2.5.0/Mumixic-2.5.0_arm64-v8a.apk">
+            <span class="dl-tag">modern devices</span>
+            <strong>Modern Android Phones</strong>
+            <span>Lightweight package for recent phones</span>
+            <span class="dl-arrow">download apk →</span>
+          </a>
+
+          <a class="download-tile metro-tilt" href="https://github.com/rishirishith18/Mumixic/releases/download/v2.5.0/Mumixic-2.5.0_armeabi-v7a.apk">
+            <span class="dl-tag">older devices</span>
+            <strong>Classic Android Phones</strong>
+            <span>Compatible with older 32-bit hardware</span>
+            <span class="dl-arrow">download apk →</span>
+          </a>
+
+          <a class="download-tile metro-tilt" href="https://github.com/rishirishith18/Mumixic/releases/download/v2.5.0/Mumixic-2.5.0_x86_64.apk">
+            <span class="dl-tag">large screen</span>
+            <strong>Tablets &amp; Chromebooks</strong>
+            <span>Built for x86 Android environments</span>
+            <span class="dl-arrow">download apk →</span>
+          </a>
+        </div>
+
+        <div class="release-highlights">
+          <h3>what's inside v2.5.0</h3>
+          <ul>
+            <li>Redesigned flat Metro look with bold lowercase headers and zero rounded card clutter</li>
+            <li>Dedicated album art backdrops inside Now Playing with full-scale artwork when paused</li>
+            <li>Custom accent colour grid and adjustable Metro animation pacing (Slow, Normal, Fast)</li>
+            <li>Reverplay stats, Story recap cards, and crisp Lyrics or Poster image sharing</li>
+            <li>Alphabetical Jump List navigation for fast browsing across big music libraries</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="assets/mumixic-logo.png" alt="" width="28" height="28">
+        <span>mumixic · fork of <a href="https://github.com/rishirishith18/Mumixic" target="_blank" rel="noopener">bitchord</a></span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/rishirishith18/Mumixic/releases/tag/v2.5.0" target="_blank" rel="noopener">releases</a>
+        <a href="https://github.com/rishirishith18/Mumixic" target="_blank" rel="noopener">source</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bottom Metro Application Bar matching the Android app -->
+  <nav class="metro-app-bar" aria-label="Quick app bar">
+    <div id="appbar-drawer" class="appbar-drawer" hidden>
+      <a class="drawer-item" href="https://github.com/rishirishith18/Mumixic/releases/download/v2.5.0/Mumixic-2.5.0.apk">download mumixic v2.5.0 apk</a>
+      <a class="drawer-item" href="https://github.com/rishirishith18/Mumixic/releases/tag/v2.5.0" target="_blank" rel="noopener">view github release notes</a>
+      <button type="button" class="drawer-item" data-switch-tab="tab-personalize">change accent colour</button>
+    </div>
+    <div class="appbar-actions">
+      <button type="button" class="appbar-circle" data-switch-tab="tab-home" aria-label="Home">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>
+      </button>
+      <button type="button" class="appbar-circle" data-switch-tab="tab-presentation" aria-label="Presentation video">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <button type="button" class="appbar-circle" data-switch-tab="tab-gallery" aria-label="Gallery">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg>
+      </button>
+      <button type="button" class="appbar-circle" data-switch-tab="tab-personalize" aria-label="Accent colour">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+      </button>
+      <button type="button" class="appbar-circle" data-switch-tab="tab-download" aria-label="Download">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14"/></svg>
+      </button>
+      <button type="button" id="appbar-more-btn" class="appbar-more" aria-expanded="false" aria-controls="appbar-drawer" aria-label="More options">...</button>
+    </div>
+  </nav>
+
+  <!-- Native Modal Lightbox Dialog (Modern Web Guidance compliant) -->
+  <dialog id="screen-dialog" class="metro-dialog" aria-labelledby="dialog-title" closedby="any">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <h1 id="dialog-title" class="dialog-title">screen preview</h1>
+        <form method="dialog">
+          <button type="submit" class="dialog-close" autofocus aria-label="Close preview">✕</button>
+        </form>
+      </div>
+      <div class="dialog-media">
+        <img id="dialog-image" src="assets/screen-collage.jpg" alt="" width="1080" height="1920">
+      </div>
+      <p id="dialog-caption" class="dialog-caption"></p>
+    </div>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

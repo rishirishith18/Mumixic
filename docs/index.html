@@ -95,7 +95,7 @@
           <div class="hub-column-tiles">
             <div class="section-label">pins</div>
             <div class="tile-grid-compact">
-              <button type="button" class="screen-tile wide-tile metro-tilt" data-lightbox="assets/screen-collage.jpg" data-title="welcome back to the music" data-caption="Onboarding mosaic, home navigation drawer, now playing, and explore moods in one unified Metro look.">
+              <button type="button" class="screen-tile tall-tile metro-tilt" data-lightbox="assets/screen-collage.jpg" data-title="welcome back to the music" data-caption="Onboarding mosaic, home navigation drawer, now playing, and explore moods in one unified Metro look.">
                 <img src="assets/screen-collage.jpg" alt="Mumixic Metro UI showcase collage" width="1080" height="1920" loading="eager">
                 <span class="tile-scrim">
                   <span class="tile-title">metro overview</span>
@@ -103,14 +103,14 @@
                 </span>
               </button>
 
-              <button type="button" class="screen-tile metro-tilt" data-lightbox="assets/screen-now-playing.jpg" data-title="now playing &amp; lyrics" data-caption="Focused album cover backdrop stays untouched by app wallpapers and keeps full scale when paused.">
+              <button type="button" class="screen-tile ratio-now-playing metro-tilt" data-lightbox="assets/screen-now-playing.jpg" data-title="now playing &amp; lyrics" data-caption="Focused album cover backdrop stays untouched by app wallpapers and keeps full scale when paused.">
                 <img src="assets/screen-now-playing.jpg" alt="Now Playing screen featuring Blinding Lights" width="736" height="1014" loading="eager">
                 <span class="tile-scrim">
                   <span class="tile-title">now playing</span>
                 </span>
               </button>
 
-              <button type="button" class="screen-tile metro-tilt" data-lightbox="assets/screen-explore.jpg" data-title="explore &amp; moods" data-caption="Colorful geometric mood and genre tiles across Chill, Commute, Energize, Feel good, Focus, Gaming, and Party.">
+              <button type="button" class="screen-tile ratio-explore metro-tilt" data-lightbox="assets/screen-explore.jpg" data-title="explore &amp; moods" data-caption="Colorful geometric mood and genre tiles across Chill, Commute, Energize, Feel good, Focus, Gaming, and Party.">
                 <img src="assets/screen-explore.jpg" alt="Explore moods mosaic screen" width="782" height="994" loading="eager">
                 <span class="tile-scrim">
                   <span class="tile-title">explore</span>
@@ -226,46 +226,52 @@
         <p class="eyebrow-caption">tap any screen to inspect full size</p>
         <h2 class="display-sub">inside mumixic</h2>
 
-        <div class="gallery-grid">
-          <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-collage.jpg" data-title="metro design language" data-caption="Unified Metro experience from welcome screen mosaic and expandable menu drawer to mood tiles and now playing.">
-            <img src="assets/screen-collage.jpg" alt="Mumixic collage featuring Now Playing, Explore, and Welcome screen" width="1080" height="1920" loading="lazy">
-            <span class="gallery-meta">
-              <strong>full experience</strong>
-              <span>onboarding, menu, explore &amp; player</span>
-            </span>
-          </button>
+        <div class="gallery-mosaic">
+          <div class="gallery-col col-hero">
+            <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-collage.jpg" data-title="metro design language" data-caption="Unified Metro experience from welcome screen mosaic and expandable menu drawer to mood tiles and now playing.">
+              <img src="assets/screen-collage.jpg" alt="Mumixic collage featuring Now Playing, Explore, and Welcome screen" width="1080" height="1920" loading="lazy">
+              <span class="gallery-meta">
+                <strong>full experience</strong>
+                <span>onboarding, menu, explore &amp; player</span>
+              </span>
+            </button>
+          </div>
 
-          <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-home.jpg" data-title="home hub &amp; pins" data-caption="Large mumixic gradient header with quick jumps on the left and pinned albums on the right.">
-            <img src="assets/screen-home.jpg" alt="Mumixic Home screen with pins and quick navigation" width="780" height="1196" loading="lazy">
-            <span class="gallery-meta">
-              <strong>home hub</strong>
-              <span>quick jump menu &amp; pinned tiles</span>
-            </span>
-          </button>
+          <div class="gallery-col col-mid">
+            <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-home.jpg" data-title="home hub &amp; pins" data-caption="Large mumixic gradient header with quick jumps on the left and pinned albums on the right.">
+              <img src="assets/screen-home.jpg" alt="Mumixic Home screen with pins and quick navigation" width="780" height="1196" loading="lazy">
+              <span class="gallery-meta">
+                <strong>home hub</strong>
+                <span>quick jump menu &amp; pinned tiles</span>
+              </span>
+            </button>
 
-          <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-now-playing.jpg" data-title="now playing pivot" data-caption="Swipe seamlessly between now playing, lyrics, and up next over dimmed album artwork.">
-            <img src="assets/screen-now-playing.jpg" alt="Now Playing screen displaying Blinding Lights" width="736" height="1014" loading="lazy">
-            <span class="gallery-meta">
-              <strong>now playing</strong>
-              <span>cover art, lyrics &amp; queue tabs</span>
-            </span>
-          </button>
+            <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-accent.jpg" data-title="accent colour grid" data-caption="Pick from 20 Metro accent squares to customize switches, highlights, buttons, and Replay cards.">
+              <img src="assets/screen-accent.jpg" alt="20-tile Accent Colour chooser in Mumixic Settings" width="752" height="596" loading="lazy">
+              <span class="gallery-meta">
+                <strong>personalize</strong>
+                <span>20 accent colors &amp; live theme tint</span>
+              </span>
+            </button>
+          </div>
 
-          <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-explore.jpg" data-title="explore moods" data-caption="Clean edge-to-edge mood and genre grid with live playlist cover backgrounds.">
-            <img src="assets/screen-explore.jpg" alt="Explore screen showing Chill, Commute, Energize, and more mood tiles" width="782" height="994" loading="lazy">
-            <span class="gallery-meta">
-              <strong>explore tiles</strong>
-              <span>curated moods &amp; genre discovery</span>
-            </span>
-          </button>
+          <div class="gallery-col col-right">
+            <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-now-playing.jpg" data-title="now playing pivot" data-caption="Swipe seamlessly between now playing, lyrics, and up next over dimmed album artwork.">
+              <img src="assets/screen-now-playing.jpg" alt="Now Playing screen displaying Blinding Lights" width="736" height="1014" loading="lazy">
+              <span class="gallery-meta">
+                <strong>now playing</strong>
+                <span>cover art, lyrics &amp; queue tabs</span>
+              </span>
+            </button>
 
-          <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-accent.jpg" data-title="accent colour grid" data-caption="Pick from 20 Metro accent squares to customize switches, highlights, buttons, and Replay cards.">
-            <img src="assets/screen-accent.jpg" alt="20-tile Accent Colour chooser in Mumixic Settings" width="752" height="596" loading="lazy">
-            <span class="gallery-meta">
-              <strong>personalize</strong>
-              <span>20 accent colors &amp; live theme tint</span>
-            </span>
-          </button>
+            <button type="button" class="gallery-card metro-tilt" data-lightbox="assets/screen-explore.jpg" data-title="explore moods" data-caption="Clean edge-to-edge mood and genre grid with live playlist cover backgrounds.">
+              <img src="assets/screen-explore.jpg" alt="Explore screen showing Chill, Commute, Energize, and more mood tiles" width="782" height="994" loading="lazy">
+              <span class="gallery-meta">
+                <strong>explore tiles</strong>
+                <span>curated moods &amp; genre discovery</span>
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -366,12 +372,26 @@
     <div class="footer-inner">
       <div class="footer-brand">
         <img src="assets/mumixic-logo.png" alt="" width="28" height="28">
-        <span>mumixic · fork of <a href="https://github.com/rishirishith18/Mumixic" target="_blank" rel="noopener">bitchord</a></span>
+        <span>mumixic · metro ui music player for android</span>
       </div>
       <div class="footer-links">
         <a href="https://github.com/rishirishith18/Mumixic/releases/tag/v2.5.0" target="_blank" rel="noopener">releases</a>
         <a href="https://github.com/rishirishith18/Mumixic" target="_blank" rel="noopener">source</a>
       </div>
+    </div>
+    <div class="footer-legal">
+      <p class="legal">Mumixic proudly utilizes the powerful BitChord Music Engine for seamless YouTube Music
+        streaming, high-bitrate audio resolution, and robust caching. Heartfelt thanks to the BitChord
+        open-source project and lead developer <a href="https://github.com/kushagrasinghx" target="_blank"
+            rel="noopener">kushagrasinghx</a> on GitHub for their foundational
+        work and audio craftsmanship.</p>
+      <p class="legal">Mumixic is not affiliated with, endorsed by, or connected to YouTube or Google in any way.
+        Use it at your own discretion.</p>
+      <p class="legal">The album artwork, titles and artist names shown on this site are taken from publicly
+        available Apple Music pages and are displayed for illustration only. All of it remains the property of
+        Apple and the respective artists, labels and rights holders. Mumixic does not own this content and is
+        not affiliated with Apple.</p>
+      <p class="by"><span aria-hidden="true">❤️</span> Rishit Korivi</p>
     </div>
   </footer>
 

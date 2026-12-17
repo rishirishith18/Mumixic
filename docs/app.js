@@ -198,6 +198,45 @@
     }
   }
 
+  // Continuous walkthrough video playback + reduced motion + accessible pause toggle
+  const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const demoVideos = Array.from(document.querySelectorAll(".demo-video"));
+
+  function updateToggleLabel(video) {
+    const btn = document.querySelector(`[data-video-toggle="${video.id}"]`);
+    if (btn) btn.textContent = video.paused ? "play demo" : "pause demo";
+  }
+
+  for (const video of demoVideos) {
+    if (reducedMotionQuery.matches) {
+      video.removeAttribute("autoplay");
+      video.pause();
+    } else {
+      video.play().catch(() => {});
+    }
+    video.addEventListener("play", () => updateToggleLabel(video));
+    video.addEventListener("pause", () => updateToggleLabel(video));
+    updateToggleLabel(video);
+  }
+
+  for (const btn of document.querySelectorAll("[data-video-toggle]")) {
+    btn.addEventListener("click", () => {
+      const targetVideo = document.getElementById(btn.dataset.videoToggle);
+      if (!targetVideo) return;
+      if (targetVideo.paused) {
+        targetVideo.play().catch(() => {});
+      } else {
+        targetVideo.pause();
+      }
+    });
+  }
+
+  reducedMotionQuery.addEventListener("change", (event) => {
+    if (event.matches) {
+      for (const video of demoVideos) video.pause();
+    }
+  });
+
   // Initialize first tab indicator cleanly
   selectTab(tabs[0], false);
 })();

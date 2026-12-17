@@ -74,25 +74,38 @@
             </p>
           </div>
 
-          <!-- Center column: Hero presentation video -->
+          <!-- Center column: Android Phone Showcase with continuous looping demo -->
           <div class="hub-column-video">
             <div class="section-label">showcase</div>
-            <figure class="device-frame video-frame">
-              <video
-                id="home-demo-video"
-                controls
-                muted
-                playsinline
-                preload="metadata"
-                width="568"
-                height="848"
-                poster="assets/screen-collage.jpg"
-              >
-                <source src="assets/mumixic-demo.mp4" type="video/mp4">
-                Your browser does not support embedded video playback.
-              </video>
+            <figure class="device-showcase">
+              <div class="android-phone">
+                <div class="phone-speaker-bar" aria-hidden="true">
+                  <span class="phone-camera"></span>
+                  <span class="phone-earpiece"></span>
+                </div>
+                <div class="phone-screen">
+                  <video
+                    id="home-demo-video"
+                    class="demo-video"
+                    autoplay
+                    loop
+                    muted
+                    playsinline
+                    preload="metadata"
+                    width="568"
+                    height="848"
+                    poster="assets/screen-collage.jpg"
+                  >
+                    <source src="assets/mumixic-demo.mp4" type="video/mp4">
+                    Your browser does not support embedded video playback.
+                  </video>
+                </div>
+                <div class="phone-chin" aria-hidden="true">
+                  <span class="phone-gesture-bar"></span>
+                </div>
+              </div>
               <figcaption class="frame-caption">
-                <span>mumixic v2.5.0 walkthrough</span>
+                <button type="button" class="inline-action" data-video-toggle="home-demo-video">pause demo</button>
                 <button type="button" class="inline-action" data-switch-tab="tab-presentation">expand view</button>
               </figcaption>
             </figure>
@@ -173,20 +186,37 @@
       <div class="panel-shell">
         <div class="split-showcase">
           <div class="showcase-media">
-            <figure class="device-frame presentation-frame">
-              <video
-                id="main-demo-video"
-                controls
-                muted
-                playsinline
-                preload="metadata"
-                width="568"
-                height="848"
-                poster="assets/screen-home.jpg"
-              >
-                <source src="assets/mumixic-demo.mp4" type="video/mp4">
-                Your browser does not support embedded video playback.
-              </video>
+            <figure class="device-showcase presentation-showcase">
+              <div class="android-phone android-phone-lg">
+                <div class="phone-speaker-bar" aria-hidden="true">
+                  <span class="phone-camera"></span>
+                  <span class="phone-earpiece"></span>
+                </div>
+                <div class="phone-screen">
+                  <video
+                    id="main-demo-video"
+                    class="demo-video"
+                    autoplay
+                    loop
+                    muted
+                    playsinline
+                    preload="metadata"
+                    width="568"
+                    height="848"
+                    poster="assets/screen-home.jpg"
+                  >
+                    <source src="assets/mumixic-demo.mp4" type="video/mp4">
+                    Your browser does not support embedded video playback.
+                  </video>
+                </div>
+                <div class="phone-chin" aria-hidden="true">
+                  <span class="phone-gesture-bar"></span>
+                </div>
+              </div>
+              <figcaption class="frame-caption">
+                <span>continuous android walkthrough</span>
+                <button type="button" class="inline-action" data-video-toggle="main-demo-video">pause demo</button>
+              </figcaption>
             </figure>
           </div>
           <div class="showcase-details">
@@ -398,7 +428,7 @@
         available Apple Music pages and are displayed for illustration only. All of it remains the property of
         Apple and the respective artists, labels and rights holders. Mumixic does not own this content and is
         not affiliated with Apple.</p>
-      <p class="by"><span aria-hidden="true">❤️</span> Rishit Korivi</p>
+      <p class="by"><span aria-hidden="true">❤️</span> Sunboy</p>
     </div>
   </footer>
 

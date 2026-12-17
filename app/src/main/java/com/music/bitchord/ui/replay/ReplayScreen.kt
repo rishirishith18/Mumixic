@@ -263,7 +263,7 @@ private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, 
         Text(
             text = stringResource(R.string.replay),
             style = MaterialTheme.typography.displayLarge,
-            fontWeight = FontWeight.W800,
+            fontWeight = FontWeight.Light,
             color = textColor,
         )
         Text(
@@ -292,12 +292,12 @@ private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Uni
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(textColor.copy(alpha = if (dark) 0.12f else 0.08f))
             .border(
                 width = 1.dp,
                 color = textColor.copy(alpha = if (dark) 0.10f else 0.06f),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(2.dp),
             )
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -322,7 +322,7 @@ private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Uni
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(2.dp))
                     .background(background)
                     .clickable { onSelect(period) }
                     .padding(vertical = 8.dp, horizontal = 2.dp),
@@ -332,7 +332,7 @@ private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Uni
                     text = period.localizedChip(context),
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontSize = 12.sp,
-                        fontWeight = if (active) FontWeight.W800 else FontWeight.W600,
+                        fontWeight = if (active) FontWeight.Normal else FontWeight.Light,
                     ),
                     color = contentColor,
                     maxLines = 1,
@@ -476,7 +476,7 @@ private fun SectionTitle(text: String, dark: Boolean) {
     Text(
         text = text,
         style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.W800,
+        fontWeight = FontWeight.Light,
         color = textColor,
         modifier = Modifier.padding(
             start = PAGE_GUTTER + 4.dp,
@@ -491,7 +491,7 @@ private fun SectionTitle(text: String, dark: Boolean) {
 private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onClick: () -> Unit) {
     val textColor = if (dark) Color.White else Color.Black
     val textVariant = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f)
-    val shape = if (circular) CircleShape else RoundedCornerShape(6.dp)
+    val shape = if (circular) CircleShape else RoundedCornerShape(2.dp)
     Row(
         Modifier
             .fillMaxWidth()
@@ -515,7 +515,7 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onC
             Text(
                 text = row.title,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.W600,
+                fontWeight = FontWeight.Normal,
                 color = textColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -576,7 +576,7 @@ private fun SectionTitleInline(text: String, dark: Boolean) {
     Text(
         text = text,
         style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.W800,
+        fontWeight = FontWeight.Light,
         color = textColor,
         modifier = Modifier.padding(top = 8.dp, bottom = 10.dp),
     )
@@ -587,7 +587,7 @@ private fun StatTile(label: String, value: String, dark: Boolean, modifier: Modi
     val textColor = if (dark) Color.White else Color.Black
     Column(
         modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(textColor.copy(alpha = 0.09f))
             .padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -595,7 +595,7 @@ private fun StatTile(label: String, value: String, dark: Boolean, modifier: Modi
         Text(
             text = value,
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.W800,
+            fontWeight = FontWeight.Light,
             color = textColor,
         )
         Text(

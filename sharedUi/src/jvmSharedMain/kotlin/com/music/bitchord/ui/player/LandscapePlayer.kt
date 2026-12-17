@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
@@ -107,11 +108,11 @@ private const val LANDSCAPE_PANE_FADE_OUT_MS = 140
 /** Which of its three things the player's content column is showing. */
 internal enum class PlayerPane { Main, Lyrics, Queue }
 
-/** The landscape sleeve's corner radius, at rest. */
-internal val LANDSCAPE_ART_CORNER = 10.dp
+/** The landscape sleeve's corner radius, at rest (sharp 0dp Metro). */
+internal val LANDSCAPE_ART_CORNER = 0.dp
 
 /** The landscape sleeve's shape at rest, for a caller with no docking to do. */
-private val LandscapeArtShape = RoundedCornerShape(LANDSCAPE_ART_CORNER)
+private val LandscapeArtShape = RectangleShape
 
 /** Room above the landscape columns for the sheet's drag handle. */
 private val LANDSCAPE_HANDLE_STRIP = 24.dp
@@ -253,9 +254,8 @@ internal fun LandscapePlayerLayout(
                     .align(Alignment.TopCenter)
                     .offset(y = 8.dp)
                     .width(38.dp)
-                    .height(5.dp)
-                    .shadow(2.dp, RoundedCornerShape(3.dp), clip = false)
-                    .clip(RoundedCornerShape(3.dp))
+                    .height(3.dp)
+                    .clip(RectangleShape)
                     .background(LocalPlayerTint.current.copy(alpha = 0.70f)),
             )
         }
@@ -435,7 +435,12 @@ internal fun LandscapeCredits(
                 var titleOverflowing by remember { mutableStateOf(false) }
                 MarqueeText(
                     text = song.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 27.sp,
+                        lineHeight = 29.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = (-0.6).sp,
+                    ),
                     color = Color.White,
                     onOverflowChange = { titleOverflowing = it },
                     leading = if (song.isExplicit == true) {

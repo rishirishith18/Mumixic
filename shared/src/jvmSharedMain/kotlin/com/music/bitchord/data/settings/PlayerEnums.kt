@@ -38,6 +38,4 @@ enum class LastPlayerScreen {
 /** Artwork presentation used by the expanded phone player. */
 enum class NowPlayingMode {
     CURRENT,
-    VINYL,
-    COVER_FLOW,
 }

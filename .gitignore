@@ -50,3 +50,14 @@ AGENTS.md
 *.msi
 *.exe
 dist/
+
+# Non-Android / local backup directories
+backend/
+web/
+docs/
+ios/
+ios-legacy/
+ios-legacy-web/
+website/
+BitChord-1.0.4/
+mumixic-glass.icon/

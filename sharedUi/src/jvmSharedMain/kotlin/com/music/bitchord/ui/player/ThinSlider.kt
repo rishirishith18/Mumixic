@@ -94,10 +94,10 @@ fun ThinSlider(
      * unplayed bar so the mix is visible before it arrives.
      */
     transitionWindow: ClosedFloatingPointRange<Float>? = null,
-    idleHeight: Dp = 7.dp,
-    activeHeight: Dp = 12.dp,
-    activeColor: Color = Color.White.copy(alpha = 0.92f),
-    inactiveColor: Color = Color.White.copy(alpha = 0.26f),
+    idleHeight: Dp = 3.5.dp,
+    activeHeight: Dp = 7.dp,
+    activeColor: Color = Color.White.copy(alpha = 0.94f),
+    inactiveColor: Color = Color.White.copy(alpha = 0.24f),
     /** Halfway between the two track colours: visible against unplayed, invisible under played. */
     markerColor: Color = Color.White.copy(alpha = 0.5f),
 ) {
@@ -109,6 +109,14 @@ fun ThinSlider(
             stiffness = Spring.StiffnessMediumLow,
         ),
         label = "sliderHeight",
+    )
+    val thumbRadius by animateDpAsState(
+        targetValue = if (dragging) 7.dp else 5.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "sliderThumbRadius",
     )
     // The sheen gets a minimum beat even when the switch resolves instantly —
     // a cached offset can land in a few hundred milliseconds — so its entry,
@@ -176,7 +184,7 @@ fun ThinSlider(
                 .fillMaxWidth()
                 .height(height),
         ) {
-            val radius = CornerRadius(size.height / 2f)
+            val radius = CornerRadius.Zero
             drawRoundRect(color = inactiveColor, cornerRadius = radius)
             // Between the two track colours, and drawn *under* the played fill:
             // once the playhead reaches the window the transition is no longer
@@ -217,6 +225,15 @@ fun ThinSlider(
                         size.height,
                     ),
                     cornerRadius = radius,
+                )
+            }
+            val thumbPx = thumbRadius.toPx() * fillFactor
+            if (thumbPx > 0.5f && size.width > 0f) {
+                val cx = (size.width * base).coerceIn(thumbPx, (size.width - thumbPx).coerceAtLeast(thumbPx))
+                drawCircle(
+                    color = activeColor,
+                    radius = thumbPx,
+                    center = Offset(cx, size.height / 2f),
                 )
             }
         }
@@ -434,10 +451,7 @@ private fun MixSheen(height: Dp, color: Color) {
                 endX = x + band,
             ),
             size = Size(size.width, size.height),
-            // The band is clipped to the same capsule the track is drawn
-            // with: a plain rect bared square corners wherever the sweep
-            // crossed the rounded ends.
-            cornerRadius = CornerRadius(size.height / 2f),
+            cornerRadius = CornerRadius.Zero,
         )
     }
 }

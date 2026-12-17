@@ -93,6 +93,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.runtime.rememberCoroutineScope
+import com.music.bitchord.ui.theme.ZuneJumpListOverlay
+import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroTilt
+import com.music.bitchord.ui.theme.zuneJumpBucket
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -174,6 +181,7 @@ import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.player.CanvasArtworkPlayer
 import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import com.music.bitchord.ui.theme.zuneJumpSortRank
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -190,7 +198,7 @@ private const val SLEEVE_FRACTION = 0.76f
 /** ...and of its height, so a landscape window still shows the title under it. */
 private const val SLEEVE_MAX_HEIGHT = 0.5f
 
-private val SLEEVE_SHAPE = RoundedCornerShape(12.dp)
+private val SLEEVE_SHAPE = RectangleShape
 private val SLEEVE_SHADOW = 18.dp
 
 /** Shuffle and Add to Library either side of the release page's Play pill. */
@@ -199,7 +207,7 @@ private val RELEASE_ACTION_GAP = 14.dp
 
 /** Past this the Play pill stops growing, so a tablet doesn't get a bar. */
 private val RELEASE_ACTIONS_MAX_WIDTH = 420.dp
-private val PILL_SHAPE = RoundedCornerShape(12.dp)
+private val PILL_SHAPE = RectangleShape
 
 /**
  * Where the search field sits once it is open — directly under the header,
@@ -457,19 +465,22 @@ fun DetailScreen(
     // The credit line the header shows is the artist as far as the catalogue
     // services are concerned. A browse card's subtitle sometimes omits it, in
     // which case the tracks themselves know who it is.
-    val credit = page.headerLines(songs.size).first.ifBlank { songs.firstOrNull()?.artist.orEmpty() }
+    val isAlbum = page.type == BrowseType.ALBUM || page.browseId.startsWith("MPRE") || page.browseId.startsWith("OLAK") || page.browseId.startsWith("VLOLAK")
+    val credit = page.subtitle.takeIf { !it.contains("song", ignoreCase = true) && !it.contains("track", ignoreCase = true) }
+        ?.ifBlank { null }
+        ?: page.headerLines(songs.size).first.ifBlank { songs.firstOrNull()?.artist.orEmpty() }
     var canvas by remember(page.browseId) { mutableStateOf<CanvasArtwork?>(null) }
-    LaunchedEffect(page.browseId, page.title, credit, canvasEnabled, prioritizeSpotifyCanvas) {
+    LaunchedEffect(page.browseId, page.title, credit, songs.size, canvasEnabled, prioritizeSpotifyCanvas) {
         // An artist's clip is set below, by the lookup that finds it.
         if (isArtist) return@LaunchedEffect
-        if (!canvasEnabled || page.type != BrowseType.ALBUM) {
+        if (!canvasEnabled || !isAlbum) {
             canvas = null
             return@LaunchedEffect
         }
-        // As on the player: the credit fills in once the tracks load, so this
-        // can run twice. Keep a clip that is already playing if the second
-        // pass comes back empty.
-        canvas = CanvasRepository.canvasForAlbum(page.title, credit) ?: canvas
+        // Check album-level motion artwork first, then fall back to the first track's canvas if available.
+        val found = CanvasRepository.canvasForAlbum(page.title, credit)
+            ?: songs.firstOrNull()?.let { CanvasRepository.canvasFor(it) }
+        canvas = found ?: canvas
     }
     // An artist's clip comes with the same Apple lookup as its photograph.
     val artistVideo = appleArt?.videoUrl
@@ -501,11 +512,40 @@ fun DetailScreen(
         modifier = modifier.fillMaxSize(),
     ) { targetShelf ->
         if (targetShelf == null) {
-            // An artist's photograph dissolves into [ArtworkPalette.wash]; a
-            // release's sleeve sits framed on one flat colour with nothing to
-            // dissolve, so it takes the same [ArtworkPalette.background] the
-            // bars at either end of the screen are already fading into.
-            val pageColor = if (isArtist) palette.wash else palette.background
+            // Pure OLED Zune Metro background across both Artist & Playlist/Album pages
+            val pageColor = MaterialTheme.colorScheme.background
+            var showDetailJumpList by remember { mutableStateOf(false) }
+            val detailScope = rememberCoroutineScope()
+            val detailMatches = if (!isArtist && folder == null) matches else emptyList()
+            val showAlphabetHeaders = !isArtist && folder == null &&
+                detailMatches.isNotEmpty() &&
+                (songSort == SongSort.TITLE_ASC || songSort == SongSort.TITLE_DESC)
+            val (detailRows, detailJumpTargets) = remember(detailMatches, showAlphabetHeaders) {
+                val rows = ArrayList<DetailTrackRow>(detailMatches.size + 28)
+                val targets = HashMap<Char, Int>()
+                var lastBucket: Char? = null
+                detailMatches.forEachIndexed { position, entry ->
+                    val bucket = zuneJumpBucket(entry.value.title)
+                    if (showAlphabetHeaders && bucket != lastBucket) {
+                        targets.putIfAbsent(bucket, rows.size)
+                        rows.add(DetailTrackRow.LetterHeader(bucket))
+                        lastBucket = bucket
+                    } else if (!showAlphabetHeaders) {
+                        targets.putIfAbsent(bucket, rows.size)
+                    }
+                    rows.add(
+                        DetailTrackRow.Track(
+                            position = position,
+                            entry = entry,
+                            showDivider = position < detailMatches.lastIndex,
+                        ),
+                    )
+                }
+                rows to targets
+            }
+            val detailAvailableLetters = detailJumpTargets.keys
+            val showJumpTrigger = !isArtist && folder == null && detailMatches.isNotEmpty()
+            val hasReleaseAbout = !isArtist && !page.description.isNullOrBlank() && page.type == BrowseType.ALBUM
             BoxWithConstraints(Modifier.fillMaxSize().background(pageColor)) {
                 // Measured rather than read off the window. The player runs
                 // full-screen at every window size, so this page's own width in
@@ -525,17 +565,16 @@ fun DetailScreen(
                 // both need to agree on its height without being able to ask each
                 // other — see [artHeight]. A release has no such layer: its sleeve
                 // is an ordinary item at the top of the list.
-                if (isArtist) {
-                    PageBackground(
-                        page = page,
-                        palette = palette,
-                        canvas = canvas,
-                        artHeight = artHeight,
-                        listState = listState,
-                        heroUrl = appleArt?.heroUrl,
-                        modifier = Modifier.matchParentSize(),
-                    )
-                }
+                // Draw a dimmed non-blurred cover/hero backdrop behind both Artist & Release/Playlist pages
+                PageBackground(
+                    page = page,
+                    palette = palette,
+                    canvas = canvas,
+                    artHeight = if (isArtist) artHeight else (sleeveSize + 150.dp),
+                    listState = listState,
+                    heroUrl = if (isArtist) appleArt?.heroUrl else null,
+                    modifier = Modifier.matchParentSize(),
+                )
 
                 LazyColumn(
                     state = listState,
@@ -547,6 +586,13 @@ fun DetailScreen(
             item(key = "header") {
                 if (isArtist) {
                     ArtistHeader(page = page, palette = palette, artHeight = artHeight, appleArt = appleArt, signature = signature)
+                    if (page.subscriberCountText != null || page.monthlyListenerCount != null) {
+                        ArtistStatsRow(
+                            subscriberCountText = page.subscriberCountText,
+                            monthlyListenerCount = page.monthlyListenerCount,
+                            palette = palette,
+                        )
+                    }
                 } else {
                     ReleaseHeader(
                         page = page,
@@ -635,17 +681,7 @@ fun DetailScreen(
                         text = description?.takeIf { it.isNotBlank() },
                         palette = palette,
                         horizontalPadding = if (isArtist) ARTIST_CONTENT_GUTTER else ABOUT_GUTTER,
-                        stats = if (hasStats) {
-                            {
-                                ArtistStatsRow(
-                                    subscriberCountText = page.subscriberCountText,
-                                    monthlyListenerCount = page.monthlyListenerCount,
-                                    palette = palette,
-                                )
-                            }
-                        } else {
-                            null
-                        },
+                        stats = null,
                         footer = aboutSignature?.let { sig ->
                             {
                                 AboutSignature(
@@ -724,47 +760,106 @@ fun DetailScreen(
                     // numbers those rows instead, and so does this.
                     val numbered = page.type == BrowseType.ALBUM
                     val isCurrentRow = playingRowMatcher(matches.map { it.value }, currentSong)
+                    if (showJumpTrigger) {
+                        item(key = "detail_jump_trigger") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
+                                    .metroTilt(maxAngle = 2.5f)
+                                    .border(1.dp, palette.divider, RectangleShape)
+                                    .clickable { showDetailJumpList = true }
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "# a b c ... z",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Light,
+                                        letterSpacing = 1.2.sp,
+                                    ),
+                                    color = palette.onBackground,
+                                )
+                                Text(
+                                    text = "jump",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = ZunePink,
+                                )
+                            }
+                        }
+                    }
                     if (matches.isEmpty() && state.data.isNotEmpty()) {
                         item(key = "no-matches") {
                             MessageState(stringResource(R.string.nothing_matches, query))
                         }
                     }
-                    itemsIndexed(
-                        items = matches,
-                        key = { _, entry -> "${entry.index}_${entry.value.videoId}" },
-                    ) { position, entry ->
-                        val song = entry.value
-                        val isCurrent = isCurrentRow(song)
-                        SongRow(
-                            song = if (numbered) {
-                                song
-                            } else {
-                                song.copy(thumbnailUrl = song.thumbnailUrl ?: page.thumbnailUrl)
-                            },
-                            onClick = {
-                                onSongClick(queue, position)
-                            },
-                            onLongPress = { onSongLongPress(song) },
-                            onSwipeToQueue = { onSongSwipe(song) },
-                            rowBackground = Color.Transparent,
-                            // The track's place on the release, not its place in
-                            // what the filter — or a sort — left standing.
-                            trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
-                            subtitleColor = palette.onBackgroundVariant,
-                            downloadedTint = downloadedTint,
-                            isCurrent = isCurrent,
-                            isPlaying = isCurrent && isPlaying,
-                            activeTint = palette.accent,
-                            searchPlayingStyle = true,
-                        )
-                        if (position < matches.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(
-                                    start = if (numbered) NUMBERED_ROW_DIVIDER_INSET else ROW_DIVIDER_INSET,
-                                ),
-                                thickness = 0.5.dp,
-                                color = palette.divider,
-                            )
+                    items(
+                        items = detailRows,
+                        key = { it.key },
+                    ) { row ->
+                        when (row) {
+                            is DetailTrackRow.LetterHeader -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .metroTilt(maxAngle = 6f)
+                                            .background(ZunePink, RectangleShape)
+                                            .clickable { showDetailJumpList = true },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = row.letter.lowercase(),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontSize = 19.sp,
+                                                fontWeight = FontWeight.Normal,
+                                            ),
+                                            color = Color.White,
+                                        )
+                                    }
+                                }
+                            }
+                            is DetailTrackRow.Track -> {
+                                val position = row.position
+                                val song = row.entry.value
+                                val isCurrent = isCurrentRow(song)
+                                SongRow(
+                                    song = if (numbered) {
+                                        song
+                                    } else {
+                                        song.copy(thumbnailUrl = song.thumbnailUrl ?: page.thumbnailUrl)
+                                    },
+                                    onClick = {
+                                        onSongClick(queue, position)
+                                    },
+                                    onLongPress = { onSongLongPress(song) },
+                                    onSwipeToQueue = { onSongSwipe(song) },
+                                    rowBackground = Color.Transparent,
+                                    // The track's place on the release, not its place in
+                                    // what the filter — or a sort — left standing.
+                                    trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
+                                    subtitleColor = palette.onBackgroundVariant,
+                                    downloadedTint = downloadedTint,
+                                    isCurrent = isCurrent,
+                                    isPlaying = isCurrent && isPlaying,
+                                    activeTint = palette.accent,
+                                    searchPlayingStyle = true,
+                                )
+                                if (row.showDivider) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(
+                                            start = if (numbered) NUMBERED_ROW_DIVIDER_INSET else ROW_DIVIDER_INSET,
+                                        ),
+                                        thickness = 0.5.dp,
+                                        color = palette.divider,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -845,6 +940,25 @@ fun DetailScreen(
                             .padding(top = topBarContentPadding(), start = PAGE_GUTTER, end = PAGE_GUTTER),
                     )
                 }
+
+                if (showDetailJumpList) {
+                    BackHandler { showDetailJumpList = false }
+                }
+                ZuneJumpListOverlay(
+                    visible = showDetailJumpList,
+                    availableLetters = detailAvailableLetters,
+                    hintText = "tap a letter to jump",
+                    onSelectLetter = { letter ->
+                        showDetailJumpList = false
+                        val idx = detailJumpTargets[letter]
+                        if (idx != null) {
+                            // Offset past header + optional search + optional about + jump trigger
+                            val headerItems = 1 + (if (searching) 1 else 0) + (if (hasReleaseAbout) 1 else 0) + (if (showJumpTrigger) 1 else 0)
+                            detailScope.launch { listState.animateScrollToItem(headerItems + idx) }
+                        }
+                    },
+                    onDismiss = { showDetailJumpList = false },
+                )
 
     }
 } else {
@@ -937,22 +1051,28 @@ private fun ReleaseHeader(
         Spacer(Modifier.height(20.dp))
         Text(
             text = page.title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = palette.onBackground,
+            style = MaterialTheme.typography.displaySmall.copy(
+                fontSize = 34.sp,
+                lineHeight = 36.sp,
+                fontWeight = FontWeight.Light,
+                letterSpacing = (-1.0).sp,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = HEADER_GUTTER),
         )
         if (credit.isNotBlank()) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = credit,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 19.sp,
+                text = credit.uppercase(Locale.ROOT),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    letterSpacing = 0.8.sp,
                 ),
-                color = palette.onBackgroundVariant,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -963,7 +1083,7 @@ private fun ReleaseHeader(
                         if (id == null || onArtistClick == null) {
                             m
                         } else {
-                            m.clip(RoundedCornerShape(6.dp))
+                            m.clip(RectangleShape)
                                 .clickable { onArtistClick(id, artist.artist) }
                         }
                     },
@@ -1138,7 +1258,9 @@ private fun DetailSearchField(
         Box(
             modifier = Modifier
                 .size(30.dp)
-                .clip(CircleShape)
+                .metroTilt(maxAngle = 5f)
+                .clip(RectangleShape)
+                .border(1.dp, palette.divider, RectangleShape)
                 // Clearing and closing are the same gesture: an empty filter
                 // showing an unfiltered list is a row of furniture with nothing
                 // left to do.
@@ -1157,10 +1279,32 @@ private fun DetailSearchField(
     }
 }
 
+private sealed interface DetailTrackRow {
+    val key: String
+
+    data class LetterHeader(val letter: Char) : DetailTrackRow {
+        override val key: String = "letter_$letter"
+    }
+
+    data class Track(
+        val position: Int,
+        val entry: IndexedValue<Song>,
+        val showDivider: Boolean,
+    ) : DetailTrackRow {
+        override val key: String = "${entry.index}_${entry.value.videoId}"
+    }
+}
+
 internal fun List<Song>.sortedForDetail(sort: SongSort): List<Song> = when (sort) {
     SongSort.DEFAULT -> this
-    SongSort.TITLE_ASC -> sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-    SongSort.TITLE_DESC -> sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.title })
+    SongSort.TITLE_ASC -> sortedWith(
+        compareBy<Song> { zuneJumpSortRank(it.title) }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+    SongSort.TITLE_DESC -> sortedWith(
+        compareByDescending<Song> { zuneJumpSortRank(it.title) }
+            .thenByDescending(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
     // A catalogue row carries no added date, so its place in the running
     // order stands in for one: a playlist is appended to as songs are added,
     // and reversed that puts the most recent addition on top. Rows that do
@@ -1315,17 +1459,19 @@ private fun ArtistHeader(
             }
         }
         if (!logoShown) Text(
-            text = page.title,
-            style = MaterialTheme.typography.displayLarge,
-            color = palette.onBackground,
+            text = page.title.lowercase(Locale.ROOT),
+            style = MaterialTheme.typography.displayLarge.copy(
+                fontSize = 52.sp,
+                lineHeight = 52.sp,
+                fontWeight = FontWeight.Thin,
+                letterSpacing = (-1.6).sp,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                // Bottom is half the top inset — the stats pills (or, absent
-                // those, the action row) sit closer under the name than the
-                // name sits under the artwork.
                 .padding(start = HEADER_GUTTER, end = HEADER_GUTTER, top = 14.dp, bottom = 7.dp),
         )
     }
@@ -1357,12 +1503,9 @@ private fun PageBackground(
     heroUrl: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    // Not under a canvas: a still blurred over the foot of a moving clip would
-    // freeze the bottom of the video into the wrong picture.
-    val softenFoot = canvas == null && !reduceDynamicBlur &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val art = heroUrl ?: page.thumbnailUrl.artworkAt(HEADER_ART_PX)
+    val bgColor = MaterialTheme.colorScheme.background
+    val isArtist = page.type == BrowseType.ARTIST
 
     Box(modifier.clipToBounds()) {
         Box(
@@ -1377,13 +1520,10 @@ private fun PageBackground(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .background(palette.elevated),
+                    .background(bgColor)
+                    .graphicsLayer { alpha = if (isArtist) 1f else 0.36f },
             )
 
-            // Above the still art but below the scrim, so the scrim that
-            // settles the header into the page still sits over it. Always
-            // running: unlike the player's sleeve there is no transport here
-            // to follow, and the page is only up while it's being read.
             canvas?.let { clip ->
                 CanvasArtworkPlayer(
                     canvas = clip,
@@ -1392,45 +1532,28 @@ private fun PageBackground(
                 )
             }
 
-            // The same sleeve, blurred and faded in over the lower half, so the
-            // picture loses its detail before it loses its colour — a merge
-            // rather than a fade to a flat tint. The same request as the sharp
-            // copy, so it is a memory-cache hit and lands on the same frame.
-            if (softenFoot) {
-                AsyncImage(
-                    model = art,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .matchParentSize()
-                        // Offscreen so the mask cuts the blurred result rather
-                        // than each draw beneath it.
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(SOFT_FOOT_MASK, blendMode = BlendMode.DstIn)
-                        }
-                        // Rectangle keeps the edges clamped to the picture's own
-                        // colour rather than fading to transparent at the foot.
-                        .blur(SOFT_FOOT_BLUR, BlurredEdgeTreatment.Rectangle),
-                )
-            }
-
-            // Ends on the page colour at full strength, so there is no edge
-            // left where the artwork stops. Eased rather than run straight: a
-            // gradient that changes slope at a stop shows a line at that stop,
-            // however close the colours either side of it are.
+            // Artist page keeps hero photo bright & vivid, fading cleanly only near the foot;
+            // release/playlist pages sit slightly dimmed behind the framed square cover.
             Box(
                 Modifier
                     .matchParentSize()
                     .background(
-                        Brush.verticalGradient(
-                            0.45f to Color.Transparent,
-                            0.65f to palette.wash.copy(alpha = 0.30f),
-                            0.82f to palette.wash.copy(alpha = 0.72f),
-                            0.94f to palette.wash.copy(alpha = 0.95f),
-                            1.00f to palette.wash,
-                        ),
+                        if (isArtist) {
+                            Brush.verticalGradient(
+                                0.00f to Color.Transparent,
+                                0.50f to Color.Transparent,
+                                0.74f to bgColor.copy(alpha = 0.55f),
+                                0.90f to bgColor.copy(alpha = 0.88f),
+                                1.00f to bgColor,
+                            )
+                        } else {
+                            Brush.verticalGradient(
+                                0.00f to bgColor.copy(alpha = 0.42f),
+                                0.45f to bgColor.copy(alpha = 0.56f),
+                                0.78f to bgColor.copy(alpha = 0.84f),
+                                1.00f to bgColor,
+                            )
+                        },
                     ),
             )
         }
@@ -1543,20 +1666,19 @@ private fun ActionPill(
     // Resume rather than a flat tap: both start a queue, and the rising pair
     // says so.
     val haptics = rememberHaptics()
-    val content = if (filled) Color.Black else MaterialTheme.colorScheme.onSurface
+    val content = if (filled) Color.White else MaterialTheme.colorScheme.onBackground
     Row(
         modifier = modifier
             .height(size)
-            .clip(CircleShape)
-            .then(
-                if (filled) {
-                    Modifier.background(Color.White)
-                } else {
-                    Modifier
-                        .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-                        .liquidGlassRim(CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
-                },
+            .metroTilt(maxAngle = 4f)
+            .clip(RectangleShape)
+            .border(
+                width = 1.5.dp,
+                color = if (filled) ZunePink else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
+                shape = RectangleShape,
+            )
+            .background(
+                if (filled) ZunePink else Color.Transparent,
             )
             .clickable {
                 haptics.play(Haptic.Resume)
@@ -1574,8 +1696,10 @@ private fun ActionPill(
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
+            text = label.lowercase(Locale.ROOT),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = if (filled) FontWeight.SemiBold else FontWeight.Light,
+            ),
             color = content,
             maxLines = 1,
         )
@@ -1598,46 +1722,28 @@ private fun PlayCircle(
     Box(
         modifier = Modifier
             .size(size)
-            .clip(CircleShape)
+            .metroTilt(maxAngle = 5f)
+            .clip(RectangleShape)
+            .background(ZunePink)
+            .border(1.5.dp, Color.White.copy(alpha = 0.85f), RectangleShape)
             .clickable {
                 haptics.play(Haptic.Resume)
                 onClick()
             }
-            // Offscreen so the clear below cuts the circle drawn under it,
-            // not whatever the page has behind.
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawCircle(containerColor)
-                val box = this.size.minDimension * iconScale
-                val unit = box / 24f
-                val origin = Offset((this.size.width - box) / 2f, (this.size.height - box) / 2f)
-                val triangle = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(origin.x + 6.8f * unit, origin.y + 4.8f * unit)
-                    lineTo(origin.x + 19.2f * unit, origin.y + 12f * unit)
-                    lineTo(origin.x + 6.8f * unit, origin.y + 19.2f * unit)
-                    close()
-                }
-                drawPath(triangle, Color.Black, blendMode = BlendMode.Clear)
-                // The same round-joined pen the icon is drawn with.
-                drawPath(
-                    triangle,
-                    Color.Black,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 2f * unit,
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
-                    ),
-                    blendMode = BlendMode.Clear,
-                )
-            }
             .semantics { contentDescription = description },
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = BitChordIcons.Play,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(size * iconScale * 0.85f),
+        )
+    }
 }
 
 /**
- * Small circular icon-only button — Shuffle and its partner either side of
- * Play, on both the release and the artist page. A light veil with a hairline
- * edge, Apple's look for these, rather than the dark glass.
+ * Sharp square Metro icon action button — Shuffle / Subscribe / Add to library.
  */
 @Composable
 private fun CircleIconButton(
@@ -1646,11 +1752,6 @@ private fun CircleIconButton(
     onClick: () -> Unit,
     haptic: Haptic = Haptic.Tap,
     size: Dp = 50.dp,
-    /**
-     * False greys the button out and stops it taking taps, for an action the
-     * page offers but this user can't take — a guest's Add or Subscribe.
-     * Dimmed rather than dropped, so the row keeps its shape.
-     */
     enabled: Boolean = true,
 ) {
     val haptics = rememberHaptics()
@@ -1658,12 +1759,9 @@ private fun CircleIconButton(
         modifier = Modifier
             .size(size)
             .alpha(if (enabled) 1f else DISABLED_ACTION_ALPHA)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-            // The glass rim the floating bars wear, with Liquid Glass on. Rim
-            // only: over the page's flat tint a blurred fill would look the same.
-            .liquidGlassRim(CircleShape)
-            .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+            .metroTilt(enabled = enabled, maxAngle = 5f)
+            .clip(RectangleShape)
+            .border(1.5.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f), RectangleShape)
             .clickable(enabled = enabled) {
                 haptics.play(haptic)
                 onClick()
@@ -1686,31 +1784,50 @@ private fun ArtistStatsRow(
     monthlyListenerCount: String?,
     palette: ArtworkPalette,
 ) {
-    // Stacked and left-aligned with the text under it, since this now sits in
-    // the About section rather than across the header.
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = ARTIST_CONTENT_GUTTER, end = ARTIST_CONTENT_GUTTER, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalAlignment = Alignment.Start,
+            .padding(horizontal = HEADER_GUTTER, vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // YouTube's own count text already reads "1.2M subscribers" in full,
-        // so only the number is kept and the label re-said in the app's own
-        // words — the one way to fit both stats on one line on a narrow
-        // screen without either wrapping into two.
-        subscriberCountText?.let {
-            StatChip(
-                icon = Icons.Rounded.Person,
-                text = stringResource(R.string.subscribers, it.substringBefore(' ')),
-                palette = palette,
+        val hasSubs = !subscriberCountText.isNullOrBlank()
+        val hasListeners = !monthlyListenerCount.isNullOrBlank()
+        if (hasSubs) {
+            Icon(
+                imageVector = Icons.Rounded.Person,
+                contentDescription = null,
+                tint = palette.onBackgroundVariant,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = stringResource(R.string.subscribers, subscriberCountText!!.substringBefore(' ')),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onBackgroundVariant,
+                maxLines = 1,
             )
         }
-        monthlyListenerCount?.let {
-            StatChip(
-                icon = Icons.Rounded.GraphicEq,
-                text = stringResource(R.string.monthly_listeners, it.substringBefore(' ')),
-                palette = palette,
+        if (hasSubs && hasListeners) {
+            Text(
+                text = "  |  ",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onBackgroundVariant.copy(alpha = 0.6f),
+            )
+        }
+        if (hasListeners) {
+            Icon(
+                imageVector = Icons.Rounded.GraphicEq,
+                contentDescription = null,
+                tint = palette.onBackgroundVariant,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = stringResource(R.string.monthly_listeners, monthlyListenerCount!!.substringBefore(' ')),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onBackgroundVariant,
+                maxLines = 1,
             )
         }
     }
@@ -1722,7 +1839,7 @@ private fun StatChip(icon: ImageVector, text: String, palette: ArtworkPalette) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .lightweightLiquidGlass(
-                shape = CircleShape,
+                shape = RoundedCornerShape(0.dp),
                 fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
             )
             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -1893,23 +2010,38 @@ private fun SectionHeading(
             .padding(
                 start = horizontalPadding,
                 end = horizontalPadding,
-                top = 10.dp,
+                top = 12.dp,
                 bottom = 8.dp,
             ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = palette.onBackground,
+        Row(
             modifier = Modifier.weight(1f, fill = false),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(18.dp)
+                    .background(ZunePink),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = title.lowercase(Locale.ROOT),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Light,
+                    fontSize = 24.sp,
+                    letterSpacing = (-0.5).sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
         if (onShowAll != null) {
             Text(
-                text = stringResource(R.string.show_all),
+                text = stringResource(R.string.show_all).lowercase(Locale.ROOT),
                 style = MaterialTheme.typography.titleSmall,
-                color = palette.accent,
+                color = ZunePink,
                 modifier = Modifier
                     .clickable(onClick = onShowAll)
                     .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
@@ -1944,8 +2076,8 @@ private fun CompactSongRow(
                 contentDescription = null,
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .thumbnailBorder(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(2.dp))
+                    .thumbnailBorder(RoundedCornerShape(2.dp))
                     .background(palette.elevated),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -1998,29 +2130,29 @@ private fun SuggestedSongRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(52.dp)) {
-            AsyncImage(
-                model = song.artworkAt(ROW_ART_PX),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .thumbnailBorder(RoundedCornerShape(8.dp))
-                    .background(palette.elevated),
-            )
-            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+        AsyncImage(
+            model = song.artworkAt(ROW_ART_PX),
+            contentDescription = null,
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RectangleShape)
+                .thumbnailBorder(RectangleShape)
+                .background(palette.elevated),
+        )
+        if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (isCurrent) palette.accent else palette.onBackground,
+                color = if (isCurrent) ZunePink else MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = song.artist,
                 style = MaterialTheme.typography.bodyMedium,
-                color = palette.onBackgroundVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -2032,15 +2164,17 @@ private fun SuggestedSongRow(
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .clip(CircleShape)
-                .background(palette.accent.copy(alpha = 0.16f))
+                .metroTilt(maxAngle = 5f)
+                .clip(RectangleShape)
+                .border(1.dp, ZunePink, RectangleShape)
+                .background(ZunePink.copy(alpha = 0.16f))
                 .clickable(onClick = onAdd),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 Icons.Rounded.Add,
                 contentDescription = stringResource(R.string.add_to_playlist),
-                tint = palette.accent,
+                tint = ZunePink,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -2098,20 +2232,18 @@ private fun TopReleaseCard(
     /** Null hides the button. */
     onToggleSaved: (() -> Unit)?,
 ) {
-    val shape = RoundedCornerShape(28.dp)
-    val coverShape = RoundedCornerShape(12.dp)
+    val shape = RectangleShape
+    val coverShape = RectangleShape
     val haptics = rememberHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = ARTIST_CONTENT_GUTTER)
             .padding(bottom = 22.dp)
-            // A light veil rather than the dark glass: Apple's containers read
-            // slightly white against the page, and a dark panel reads as a hole.
+            .metroTilt(maxAngle = 3f)
             .clip(shape)
-            .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), shape)
-            .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), shape)
-            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant, shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -2122,7 +2254,7 @@ private fun TopReleaseCard(
             modifier = Modifier
                 .size(88.dp)
                 .clip(coverShape)
-                .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_COVER_EDGE_ALPHA), coverShape)
+                .border(1.dp, MaterialTheme.colorScheme.outline, coverShape)
                 .background(palette.elevated),
         )
         Spacer(Modifier.width(14.dp))
@@ -2130,21 +2262,21 @@ private fun TopReleaseCard(
             Text(
                 text = item.subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = palette.onBackgroundVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleLarge,
-                color = palette.onBackground,
+                color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = stringResource(item.recentLabel()),
                 style = MaterialTheme.typography.bodyMedium,
-                color = palette.onBackgroundVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
         }
@@ -2153,9 +2285,9 @@ private fun TopReleaseCard(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-                    .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+                    .metroTilt(maxAngle = 5f)
+                    .clip(RectangleShape)
+                    .border(1.5.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f), RectangleShape)
                     .clickable {
                         haptics.play(if (saved) Haptic.ToggleOff else Haptic.ToggleOn)
                         onToggleSaved()
@@ -2203,8 +2335,8 @@ private fun SectionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(10.dp))
-                .thumbnailBorder(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(2.dp))
+                .thumbnailBorder(RoundedCornerShape(2.dp))
                 .background(palette.elevated),
         )
         Spacer(Modifier.height(8.dp))

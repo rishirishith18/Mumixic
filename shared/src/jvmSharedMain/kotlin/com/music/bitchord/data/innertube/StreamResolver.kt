@@ -1027,6 +1027,20 @@ object StreamResolver {
         }
     }
 
+    /** Resolves a progressive video stream URL for playback in the video player. */
+    suspend fun resolveVideoStreamUrl(videoId: String): String? = runCatching {
+        withContext(Dispatchers.IO) {
+            val extractor = ServiceList.YouTube.getStreamExtractor(
+                "https://www.youtube.com/watch?v=$videoId",
+            )
+            extractor.fetchPage()
+            val video = extractor.videoStreams
+                ?.filter { !it.content.isNullOrBlank() && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
+                ?.maxByOrNull { it.resolution?.filter { c -> c.isDigit() }?.toIntOrNull() ?: 0 }
+            video?.content
+        }
+    }.getOrNull()
+
     /**
      * The container, which is all NewPipe's mime type reports.
      *

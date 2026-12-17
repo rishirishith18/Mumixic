@@ -31,25 +31,29 @@ val AccentRed = Color(0xFFFA2D48)
 private val DarkColors = darkColorScheme(
     primary = Color.White,
     onPrimary = Color.Black,
+    secondary = ZunePinkDefault,
+    onSecondary = Color.White,
     background = Color.Black,
     onBackground = Color.White,
-    surface = Color(0xFF0D0D0F),
+    surface = Color(0xFF0A0A0A),
     onSurface = Color.White,
-    surfaceVariant = Color(0xFF1C1C1E),
-    onSurfaceVariant = Color(0xFF8E8E93),
-    outline = Color(0xFF2C2C2E),
+    surfaceVariant = Color(0xFF141414),
+    onSurfaceVariant = Color(0xFF9E9E9E),
+    outline = Color(0xFF282828),
 )
 
 private val LightColors = lightColorScheme(
     primary = Color.Black,
     onPrimary = Color.White,
+    secondary = ZunePinkDefault,
+    onSecondary = Color.White,
     background = Color.White,
     onBackground = Color.Black,
-    surface = Color(0xFFF7F7F9),
+    surface = Color(0xFFF4F4F4),
     onSurface = Color.Black,
-    surfaceVariant = Color(0xFFF2F2F7),
-    onSurfaceVariant = Color(0xFF6E6E73),
-    outline = Color(0xFFE5E5EA),
+    surfaceVariant = Color(0xFFEBEBEB),
+    onSurfaceVariant = Color(0xFF666666),
+    outline = Color(0xFFD0D0D0),
 )
 
 /**
@@ -66,7 +70,7 @@ val SFProDisplay = FontFamily(
 )
 
 fun appFontFamily(font: AppFont): FontFamily = when (font) {
-    AppFont.SF_PRO -> SFProDisplay
+    AppFont.SF_PRO -> FontFamily.SansSerif
     AppFont.SYSTEM -> FontFamily.Default
     AppFont.SERIF -> FontFamily.Serif
     AppFont.MONOSPACE -> FontFamily.Monospace
@@ -74,55 +78,59 @@ fun appFontFamily(font: AppFont): FontFamily = when (font) {
     AppFont.CURSIVE -> FontFamily.Cursive
 }
 
-// Clean Apple Music typography scale without geometric horizontal distortion.
+// Windows Phone / Lumia inspired clean Sans-Serif typography scale (all light/normal, no bold fonts).
 private val BaseTypography = Typography(
-    displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
-    displayMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 28.sp, letterSpacing = (-0.4).sp),
-    displaySmall = TextStyle(fontWeight = FontWeight.W700, fontSize = 24.sp, letterSpacing = (-0.3).sp),
-    headlineLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 28.sp, letterSpacing = (-0.3).sp),
-    headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.2).sp),
-    headlineSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 18.sp, letterSpacing = (-0.2).sp),
-    titleLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 20.sp, letterSpacing = (-0.3).sp),
-    titleMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 16.sp, letterSpacing = (-0.2).sp),
-    titleSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 14.sp),
-    bodyLarge = TextStyle(fontWeight = FontWeight.W400, fontSize = 16.sp),
-    bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp),
-    bodySmall = TextStyle(fontWeight = FontWeight.W400, fontSize = 12.sp),
-    labelLarge = TextStyle(fontWeight = FontWeight.W600, fontSize = 14.sp),
-    labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp),
-    labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp),
+    displayLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light, fontSize = 40.sp, letterSpacing = (-0.6).sp),
+    displayMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light, fontSize = 32.sp, letterSpacing = (-0.5).sp),
+    displaySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light, fontSize = 26.sp, letterSpacing = (-0.4).sp),
+    headlineLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light, fontSize = 28.sp, letterSpacing = (-0.3).sp),
+    headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 22.sp, letterSpacing = (-0.2).sp),
+    headlineSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 18.sp, letterSpacing = (-0.2).sp),
+    titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 20.sp, letterSpacing = (-0.2).sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 16.sp, letterSpacing = (-0.1).sp),
+    titleSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light, fontSize = 14.sp),
+    bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 16.sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light, fontSize = 14.sp),
+    bodySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light, fontSize = 12.sp),
+    labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 14.sp),
+    labelMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light, fontSize = 12.sp),
+    labelSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light, fontSize = 11.sp),
 )
 
-/** Applies [family] to every style in the scale, so nothing is left on Roboto. */
-private fun Typography.withFamily(family: FontFamily) = Typography(
-    displayLarge = displayLarge.copy(fontFamily = family),
-    displayMedium = displayMedium.copy(fontFamily = family),
-    displaySmall = displaySmall.copy(fontFamily = family),
-    headlineLarge = headlineLarge.copy(fontFamily = family),
-    headlineMedium = headlineMedium.copy(fontFamily = family),
-    headlineSmall = headlineSmall.copy(fontFamily = family),
-    titleLarge = titleLarge.copy(fontFamily = family),
-    titleMedium = titleMedium.copy(fontFamily = family),
-    titleSmall = titleSmall.copy(fontFamily = family),
-    bodyLarge = bodyLarge.copy(fontFamily = family),
-    bodyMedium = bodyMedium.copy(fontFamily = family),
-    bodySmall = bodySmall.copy(fontFamily = family),
-    labelLarge = labelLarge.copy(fontFamily = family),
-    labelMedium = labelMedium.copy(fontFamily = family),
-    labelSmall = labelSmall.copy(fontFamily = family),
+/** Applies [family] and optional [bold] weights to every style in the scale. */
+private fun Typography.withFamily(family: FontFamily, bold: Boolean) = Typography(
+    displayLarge = displayLarge.copy(fontFamily = family, fontWeight = if (bold) FontWeight.Bold else displayLarge.fontWeight),
+    displayMedium = displayMedium.copy(fontFamily = family, fontWeight = if (bold) FontWeight.Bold else displayMedium.fontWeight),
+    displaySmall = displaySmall.copy(fontFamily = family, fontWeight = if (bold) FontWeight.Bold else displaySmall.fontWeight),
+    headlineLarge = headlineLarge.copy(fontFamily = family, fontWeight = if (bold) FontWeight.Bold else headlineLarge.fontWeight),
+    headlineMedium = headlineMedium.copy(fontFamily = family, fontWeight = if (bold) FontWeight.SemiBold else headlineMedium.fontWeight),
+    headlineSmall = headlineSmall.copy(fontFamily = family, fontWeight = if (bold) FontWeight.SemiBold else headlineSmall.fontWeight),
+    titleLarge = titleLarge.copy(fontFamily = family, fontWeight = if (bold) FontWeight.Bold else titleLarge.fontWeight),
+    titleMedium = titleMedium.copy(fontFamily = family, fontWeight = if (bold) FontWeight.SemiBold else titleMedium.fontWeight),
+    titleSmall = titleSmall.copy(fontFamily = family, fontWeight = if (bold) FontWeight.Medium else titleSmall.fontWeight),
+    bodyLarge = bodyLarge.copy(fontFamily = family, fontWeight = if (bold) FontWeight.Medium else bodyLarge.fontWeight),
+    bodyMedium = bodyMedium.copy(fontFamily = family, fontWeight = if (bold) FontWeight.Medium else bodyMedium.fontWeight),
+    bodySmall = bodySmall.copy(fontFamily = family, fontWeight = if (bold) FontWeight.Medium else bodySmall.fontWeight),
+    labelLarge = labelLarge.copy(fontFamily = family, fontWeight = if (bold) FontWeight.SemiBold else labelLarge.fontWeight),
+    labelMedium = labelMedium.copy(fontFamily = family, fontWeight = if (bold) FontWeight.Medium else labelMedium.fontWeight),
+    labelSmall = labelSmall.copy(fontFamily = family, fontWeight = if (bold) FontWeight.Medium else labelSmall.fontWeight),
 )
 
 @Composable
 fun BitChordTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppSettings.appFont.collectAsStateWithLifecycle().value,
+    bold: Boolean = AppSettings.boldTypography.collectAsStateWithLifecycle().value,
+    accentArgb: Long = AppSettings.metroAccentArgb.collectAsStateWithLifecycle().value,
     content: @Composable () -> Unit,
 ) {
-    val typography = remember(font) {
-        BaseTypography.withFamily(appFontFamily(font))
+    metroAccentState.value = Color(accentArgb)
+    val accent = Color(accentArgb)
+    val typography = remember(font, bold) {
+        BaseTypography.withFamily(appFontFamily(font), bold)
     }
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = (if (darkTheme) DarkColors else LightColors).copy(secondary = accent),
         typography = typography,
         content = content,
     )

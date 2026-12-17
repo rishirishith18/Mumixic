@@ -5,7 +5,7 @@
  * BitChord's own tabs, song model, transport and haptics are wired through it in
  * place of Echo's Screens routing and PlayerConnection.
  */
-@file:OptIn(ExperimentalSharedTransitionApi::class)
+@file:OptIn(ExperimentalSharedTransitionApi::class, ExperimentalHazeMaterialsApi::class)
 
 package com.music.bitchord.ui.components
 
@@ -13,9 +13,12 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -64,21 +67,27 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import com.music.bitchord.R
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.music.bitchord.R
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBar
 import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarDefaults
 import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarScrollConnection
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.player.PlayerDock
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
 
 /**
  * The liquid glass navigation bar: the iOS 26 shape where the now playing
@@ -126,14 +135,20 @@ fun GlassNavBar(
     searchFocusRequester: FocusRequester? = null,
     searchPlaceholder: String = "",
     onCloseSearch: () -> Unit = {},
+    hazeState: HazeState? = null,
 ) {
-    // Held for the same reason [tabs] is. The glass factory below closes over
+    // Held for the same reason [tabs] is. The surface factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
-    val pillShape = remember { RoundedCornerShape(percent = 50) }
-    val contentColor = glassContentColor()
-    val selectedColor = contentColor
-    val unselectedColor = contentColor.copy(alpha = 0.65f)
+    // Windows Phone style sharp flat Metro tile shape
+    val pillShape = remember { RoundedCornerShape(3.dp) }
+    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+
+    val contentColor = if (useGlass) glassContentColor() else MaterialTheme.colorScheme.onSurface
+    val selectedColor = if (useGlass) contentColor else MaterialTheme.colorScheme.primary
+    val unselectedColor = if (useGlass) contentColor.copy(alpha = 0.65f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val indicatorColor = if (useGlass) glassIndicatorColor().copy(alpha = 0.5f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held
@@ -157,9 +172,27 @@ fun GlassNavBar(
     val ime = WindowInsets.ime
     val glassBarInsets = WindowInsets(bottom = 6.dp).add(ime).union(nav)
 
-    // A factory, not a value — see the note in FloatingTabBar's header. Each of
-    // the three surfaces gets its own glass modifier and so its own shape cache.
-    val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
+    // Surface modifier applied to each bar component: liquid glass when enabled,
+    // or thin haze/surface fill with subtle border in standard mode.
+    val barSurface: @Composable () -> Modifier = {
+        if (useGlass) {
+            Modifier.liquidGlass(shape = pillShape)
+        } else {
+            Modifier
+                .clip(pillShape)
+                .then(
+                    if (reduceDynamicBlur || hazeState == null) {
+                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    } else {
+                        Modifier.optimizedHazeEffect(
+                            state = hazeState,
+                            style = HazeMaterials.thin(MaterialTheme.colorScheme.surface),
+                        )
+                    }
+                )
+                .border(0.5.dp, Color.White.copy(alpha = 0.10f), pillShape)
+        }
+    }
 
     FloatingTabBar(
         selectedTabKey = selectedIndex,
@@ -169,7 +202,7 @@ fun GlassNavBar(
             .padding(horizontal = BAR_GUTTER)
             .padding(bottom = 2.dp)
             .fillMaxWidth(),
-        tabBarContentModifier = glassSurface,
+        tabBarContentModifier = barSurface,
         inlineAccessory = song?.let { current ->
             { accessoryModifier, _ ->
                 GlassNowPlaying(
@@ -186,7 +219,8 @@ fun GlassNavBar(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
-                    modifier = accessoryModifier.then(glassSurface()),
+                    useGlass = useGlass,
+                    modifier = accessoryModifier.then(barSurface()),
                 )
             }
         },
@@ -206,41 +240,32 @@ fun GlassNavBar(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
-                    modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
+                    useGlass = useGlass,
+                    modifier = accessoryModifier.fillMaxWidth().then(barSurface()),
                 )
             }
         },
-        // Transparent: the glass surface underneath is the background, and a
+        // Transparent: the surface underneath is the background, and a
         // colour over it would be the thing you saw instead of the backdrop.
         colors = FloatingTabBarDefaults.colors(
             backgroundColor = Color.Transparent,
             accessoryBackgroundColor = Color.Transparent,
-            indicatorColor = glassIndicatorColor().copy(alpha = 0.5f),
+            indicatorColor = indicatorColor,
         ),
-        // Flat, because the glass is not. Every surface here already draws its
-        // own [Shadow.Default] as part of the backdrop pass, and the library's
-        // Modifier.shadow on top of that is a second offscreen layer and a
-        // second shadow render for each of them — three at rest, six mid-fold,
-        // paying twice for a shadow you can only see once.
+        // Flat, because the surfaces already draw their own shadows or borders.
         elevations = FloatingTabBarDefaults.elevations(
             inlineElevation = 0.dp,
             expandedElevation = 0.dp,
         ),
-        // Expanded, this is meant to be the plain [FloatingBottomBar] with a
-        // different material — same outer width, same pill inset, same tab
-        // padding, same 25dp glyph — so the two bars measure identically and the
-        // toggle changes the surface rather than the layout. The horizontal tab
-        // padding is gone with it: the tabs divide the pill by weight now, the
-        // way the plain bar's do, so a per-tab horizontal padding would only
-        // inset the ripple.
+        // Expanded, this matches the plain floating bar dimensions.
         sizes = FloatingTabBarDefaults.sizes(
             tabBarContentPadding = PaddingValues(PILL_INSET),
             tabExpandedContentPadding = PaddingValues(vertical = TAB_VERTICAL_PADDING),
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor) {
-            listOf(selectedIndex, tabs, contentColor)
+        contentKey = remember(selectedIndex, tabs, contentColor, useGlass) {
+            listOf(selectedIndex, tabs, contentColor, useGlass)
         },
     ) {
         tabs.forEachIndexed { index, tab ->
@@ -417,6 +442,7 @@ private fun GlassNowPlaying(
     onBlockedControl: () -> Unit,
     dock: PlayerDock?,
     pull: MiniPlayerPull?,
+    useGlass: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
@@ -441,7 +467,7 @@ private fun GlassNowPlaying(
         // couple of dp above the pill's centre line. Expanded the Box wraps its
         // content, so centring is a no-op there.
         contentAlignment = Alignment.Center,
-        // The gestures and the tap belong to the whole glass surface, not the
+        // The gestures and the tap belong to the whole surface, not the
         // row centred in it. Inline, that row is shorter than the pill it sits
         // in, and a pull started in the strip above or below it went nowhere —
         // on a bar only 45dp tall to begin with.
@@ -480,6 +506,7 @@ private fun GlassNowPlaying(
                     vertical = if (isInline) 4.dp else 8.dp,
                 ),
         ) {
+            val cornerRadius = 2.dp
             AsyncImage(
                 model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
                 contentDescription = null,
@@ -487,8 +514,9 @@ private fun GlassNowPlaying(
                     .size(artSize)
                     // Whichever of the two densities is on screen is the one
                     // the player flies to: only one is composed at rest.
-                    .playerDockArt(dock, if (isInline) 6.dp else 8.dp)
-                    .clip(RoundedCornerShape(if (isInline) 6.dp else 8.dp))
+                    .playerDockArt(dock, cornerRadius)
+                    .clip(RoundedCornerShape(cornerRadius))
+                    .thumbnailBorder(RoundedCornerShape(cornerRadius))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             Spacer(Modifier.width(if (isInline) 8.dp else 10.dp))
@@ -524,33 +552,59 @@ private fun GlassNowPlaying(
                     Text(
                         text = song.artist,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = contentColor.copy(alpha = 0.7f),
+                        color = if (useGlass) contentColor.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
+            if (!isInline) {
+                // Windows Phone circular outline Previous button
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .border(1.2.dp, contentColor.copy(alpha = if (controlsLocked) 0.3f else 0.85f), CircleShape)
+                        .clickable(enabled = !controlsLocked) {
+                            haptics.play(Haptic.SkipPrevious)
+                            onPrevious()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_widget_previous),
+                        contentDescription = stringResource(R.string.widget_previous),
+                        tint = contentColor.copy(alpha = if (controlsLocked) 0.3f else 1f),
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+            }
             if (isLoading) {
-                Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(if (isInline) glyphSlot else 34.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
                         color = contentColor,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(if (isInline) 18.dp else 22.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             } else {
-                IconButton(
-                    onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        onPlayPause()
-                    },
-                    modifier = Modifier.size(glyphSlot),
+                Box(
+                    modifier = Modifier
+                        .size(if (isInline) glyphSlot else 34.dp)
+                        .clip(CircleShape)
+                        .border(1.2.dp, contentColor.copy(alpha = 0.85f), CircleShape)
+                        .clickable {
+                            haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                            onPlayPause()
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
                         tint = contentColor,
-                        modifier = Modifier.size(glyphSize),
+                        modifier = Modifier.size(if (isInline) 16.dp else 18.dp),
                     )
                 }
             }
@@ -558,17 +612,24 @@ private fun GlassNowPlaying(
             // tab pill and the Search circle, and the title is what has to
             // survive that, not a second transport button.
             if (!isInline) {
-                Spacer(Modifier.width(8.dp))
-                IconButton(
-                    onClick = {
-                        haptics.play(Haptic.SkipNext)
-                        onNext()
-                    },
-                    enabled = !controlsLocked,
-                    modifier = Modifier.size(glyphSlot),
+                Spacer(Modifier.width(6.dp))
+                // Windows Phone circular outline Next button
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .border(1.2.dp, contentColor.copy(alpha = if (controlsLocked) 0.3f else 0.85f), CircleShape)
+                        .clickable(enabled = !controlsLocked) {
+                            haptics.play(Haptic.SkipNext)
+                            onNext()
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    MiniPlayerNextGlyph(
+                    Icon(
+                        painter = painterResource(R.drawable.ic_widget_next),
+                        contentDescription = stringResource(R.string.widget_next),
                         tint = contentColor.copy(alpha = if (controlsLocked) 0.3f else 1f),
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }

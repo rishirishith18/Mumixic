@@ -17,6 +17,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -176,8 +177,7 @@ fun FrostedTopBar(
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val useFloatingChrome = artworkPageChrome ||
-        (LocalLiquidGlassEnabled.current && isGlassSupported())
+    val useFloatingChrome = false
     val titleAlpha by animateFloatAsState(
         targetValue = if (scrolled || trailingTitle != null) 1f else 0f,
         animationSpec = tween(220),
@@ -304,41 +304,31 @@ fun FrostedTopBar(
                             .padding(start = BAR_GUTTER),
                     )
                 } else {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp),
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = BAR_GUTTER)
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .border(
+                                width = 1.5.dp,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f),
+                                shape = CircleShape,
+                            )
+                            .clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.back),
                             tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
-            } else if (accessory == null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = if (useFloatingChrome) BAR_GUTTER else 4.dp)
-                        .size(44.dp)
-                        .then(
-                            if (useFloatingChrome) {
-                                artworkPageSurface(shape = CircleShape, hazeState = backButtonHazeState)
-                            } else Modifier,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mumixic_mark),
-                        contentDescription = "Mumixic",
-                        tint = if (useFloatingChrome && LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur) {
-                            glassContentColor()
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
+            } else {
+                // Metro root tabs keep the top-left clean (no logo icon) so the
+                // oversized Zune wordmark owns the top of the screen.
             }
             // No wordmark at the leading end: the root tabs carry it above
             // their large heading instead (LargePageTitle in :sharedUi).
@@ -478,7 +468,7 @@ private fun artworkPageSurface(
         // Keep the same explicit hairline as FloatingBottomBar. Liquid glass
         // also has its refractive highlight, but the navbar retains this edge
         // so these surfaces do as well.
-        .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+        .border(1.5.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f), shape)
 }
 
 /**
@@ -531,7 +521,7 @@ fun TopBarAccountButton(
                 modifier = Modifier
                     .size(AVATAR_SIZE)
                     .clip(CircleShape)
-                    .thumbnailBorder(CircleShape),
+                    .border(1.5.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.82f), CircleShape),
             )
         } else {
             Box(
@@ -539,7 +529,7 @@ fun TopBarAccountButton(
                     .size(AVATAR_SIZE)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .thumbnailBorder(CircleShape),
+                    .border(1.5.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.82f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

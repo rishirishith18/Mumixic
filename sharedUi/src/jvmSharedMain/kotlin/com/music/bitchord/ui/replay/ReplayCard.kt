@@ -130,7 +130,7 @@ fun ReplayCreditCard(
                         text = (detail ?: stringResource(Res.string.your_listening_experience)).uppercase(Locale.getDefault()),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.W800,
+                            fontWeight = FontWeight.Normal,
                             letterSpacing = 1.2.sp,
                         ),
                         color = Color.White.copy(alpha = 0.80f),
@@ -153,7 +153,7 @@ fun ReplayCreditCard(
                     Text(
                         text = "Mumixic",
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Normal,
                             fontSize = 13.5.sp,
                             letterSpacing = 0.4.sp,
                         ),
@@ -170,7 +170,7 @@ fun ReplayCreditCard(
                 style = MaterialTheme.typography.displaySmall.copy(
                     fontSize = 36.sp,
                     lineHeight = 38.sp,
-                    fontWeight = FontWeight.W900,
+                    fontWeight = FontWeight.Light,
                     letterSpacing = (-1.2).sp,
                 ),
                 color = Color.White,
@@ -182,7 +182,7 @@ fun ReplayCreditCard(
                 text = label,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.W600,
+                    fontWeight = FontWeight.Normal,
                     letterSpacing = (-0.2).sp,
                 ),
                 color = Color.White.copy(alpha = 0.85f),
@@ -203,7 +203,7 @@ fun ReplayCreditCard(
                 Text(
                     text = holder.ifBlank { stringResource(Res.string.default_replay_holder) },
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.W700,
+                        fontWeight = FontWeight.Normal,
                         fontSize = 12.sp,
                     ),
                     color = Color.White,
@@ -283,7 +283,7 @@ fun RankBadge(rank: Int, accent: Color, modifier: Modifier = Modifier) {
         } else {
             MaterialTheme.typography.titleMedium
         },
-        fontWeight = FontWeight.W800,
+        fontWeight = FontWeight.Light,
         color = if (rank == 1) accent else Color.White.copy(alpha = 0.45f),
         modifier = modifier.width(28.dp),
     )
@@ -308,13 +308,13 @@ fun InitialTile(text: String, size: Dp, shape: Shape) {
         Text(
             text = text.take(1).uppercase(Locale.ROOT),
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.W800,
+            fontWeight = FontWeight.Light,
             color = Color.White,
         )
     }
 }
 
-private val CardShape = RoundedCornerShape(26.dp)
+private val CardShape = RoundedCornerShape(2.dp)
 
 /** Whose card it is when there is no signed-in account to name. */
 

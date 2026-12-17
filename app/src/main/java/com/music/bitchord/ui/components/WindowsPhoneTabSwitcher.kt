@@ -1,75 +1,186 @@
 package com.music.bitchord.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.music.bitchord.ui.theme.ZuneGradientBrush
+import com.music.bitchord.ui.theme.metroTilt
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
-/** Large, horizontally browsed pivot titles inspired by Windows Phone navigation. */
+/**
+ * Authentic Zune / Windows Phone Panorama + Pivot header.
+ *
+ * - Top row: oversized Zune-gradient `mumixic` title (`84.sp`, thin weight) that glides
+ *   horizontally with seamless cyclic parallax (`scrollPosition`) across infinite tab wraps.
+ * - Bottom row: lowercase light Pivot tab strip (`home`, `explore`, `library`,
+ *   `search`) that tracks `scrollPosition` frame-by-frame with continuous
+ *   opacity cross-focus and Metro tilt feedback.
+ */
 @Composable
 fun WindowsPhoneTabSwitcher(
     tabs: List<BottomTab>,
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
+    scrollPosition: () -> Float = { selectedIndex.toFloat() },
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(selectedIndex) {
-        if (selectedIndex in tabs.indices) listState.animateScrollToItem(selectedIndex)
-    }
-    LazyRow(
-        state = listState,
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
+    if (tabs.isEmpty()) return
+    val count = tabs.size
+    val density = LocalDensity.current
+    val startPaddingPx = with(density) { 20.dp.roundToPx() }
+    val maxHeaderShiftPx = with(density) { (if (compact) 6.dp else 14.dp).roundToPx() }
+    val headerFontSize = if (compact) 46.sp else 74.sp
+    val headerLineHeight = if (compact) 48.sp else 76.sp
+    val tabFontSize = if (compact) 28.sp else 36.sp
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clipToBounds()
+            .pointerInput(selectedIndex, count) {
+                var dragAccum = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { dragAccum = 0f },
+                    onHorizontalDrag = { _, amount -> dragAccum += amount },
+                    onDragEnd = {
+                        if (abs(dragAccum) > 40f) {
+                            val step = if (dragAccum < 0f) 1 else -1
+                            onTabSelected((selectedIndex + step).mod(count))
+                        }
+                    },
+                )
+            },
     ) {
-        itemsIndexed(tabs) { index, tab ->
-            val selected = index == selectedIndex
-            Column(
-                modifier = Modifier
-                    .clickable { onTabSelected(index) }
-                    .padding(top = 2.dp, bottom = 6.dp),
-            ) {
+        // Giant Zune gradient wordmark at the top with gentle cyclic Panorama parallax
+        // so the full "mumixic" brand always remains visible without clipping letters off the left edge.
+        Layout(
+            content = {
                 Text(
-                    text = tab.label.uppercase(),
-                    style = MaterialTheme.typography.displaySmall.copy(
-                        fontSize = 36.sp,
-                        fontWeight = if (selected) FontWeight.Black else FontWeight.ExtraBold,
-                        letterSpacing = 0.5.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground.copy(
-                        alpha = if (selected) 1f else 0.45f,
+                    text = "mumixic",
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontSize = headerFontSize,
+                        lineHeight = headerLineHeight,
+                        fontWeight = FontWeight.Thin,
+                        letterSpacing = if (compact) (-1.8).sp else (-2.8).sp,
+                        brush = ZuneGradientBrush,
                     ),
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Clip,
                 )
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    Modifier
-                        .width(if (selected) 42.dp else 0.dp)
-                        .height(3.5.dp)
-                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
-                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { measurables, constraints ->
+            val placeable = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val wordHeight = placeable.height.coerceAtLeast(headerLineHeight.roundToPx())
+
+            val rawPos = scrollPosition()
+            val normPos = ((rawPos % count) + count) % count
+            val phase = (normPos / count.toFloat()) * (2.0 * Math.PI)
+            val gentleShiftPx = ((0.5f - 0.5f * cos(phase).toFloat()) * maxHeaderShiftPx).roundToInt()
+
+            layout(constraints.maxWidth, wordHeight) {
+                val maxAllowedX = (constraints.maxWidth - placeable.width - startPaddingPx).coerceAtLeast(4)
+                val x = (startPaddingPx - gentleShiftPx).coerceIn(4, maxAllowedX)
+                placeable.placeRelative(x, 0)
+            }
+        }
+
+        // 3-cycle circular Pivot track driven continuously by scrollPosition()
+        Layout(
+            content = {
+                for (cycle in 0..2) {
+                    tabs.forEachIndexed { index, tab ->
+                        val isSelected = (index == selectedIndex)
+                        Text(
+                            text = tab.label.lowercase(),
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontSize = tabFontSize,
+                                fontWeight = FontWeight.Light,
+                                letterSpacing = (-1.0).sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier
+                                .metroTilt(enabled = !isSelected, maxAngle = 3.5f)
+                                .graphicsLayer {
+                                    // Normalize large virtual pager coordinates modulo `count`
+                                    val posMod = ((scrollPosition() % count) + count) % count
+                                    val rawDist = abs(posMod - index)
+                                    val wrappedDist = minOf(rawDist, count - rawDist)
+                                    alpha = (1f - wrappedDist.coerceIn(0f, 1f) * 0.66f)
+                                }
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { onTabSelected(index) },
+                                )
+                                .padding(vertical = 2.dp),
+                        )
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { measurables, constraints ->
+            val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+            val gapPx = 22.dp.roundToPx()
+
+            val xPositions = IntArray(measurables.size)
+            var currentX = 0
+            for (i in placeables.indices) {
+                xPositions[i] = currentX
+                currentX += placeables[i].width + gapPx
+            }
+            val cycleWidth = if (count > 0 && count < placeables.size) {
+                xPositions[count] - xPositions[0]
+            } else currentX / 3
+
+            val pos = scrollPosition()
+            val baseFloor = floor(pos).toInt()
+            val frac = pos - baseFloor
+            val idx0 = (count + ((baseFloor % count) + count) % count).coerceIn(0, xPositions.lastIndex)
+            val idx1 = (idx0 + 1).coerceIn(0, xPositions.lastIndex)
+            val x0 = xPositions[idx0].toFloat()
+            val x1 = xPositions[idx1].toFloat()
+            val interpolatedX = x0 + (x1 - x0) * frac
+            val baseOffset = (startPaddingPx - interpolatedX).roundToInt()
+
+            val rowHeight = (placeables.maxOfOrNull { it.height } ?: 48.dp.roundToPx()).coerceAtLeast(48.dp.roundToPx())
+            layout(constraints.maxWidth, rowHeight) {
+                for (i in placeables.indices) {
+                    var itemX = baseOffset + xPositions[i]
+                    // Wrap items cleanly into viewport when near cycle boundaries
+                    if (cycleWidth > 0) {
+                        while (itemX + placeables[i].width < -cycleWidth / 2) itemX += cycleWidth * 3
+                        while (itemX > constraints.maxWidth + cycleWidth / 2) itemX -= cycleWidth * 3
+                    }
+                    if (itemX + placeables[i].width > -40 && itemX < constraints.maxWidth + 40) {
+                        placeables[i].placeRelative(itemX, (rowHeight - placeables[i].height) / 2)
+                    }
+                }
             }
         }
     }

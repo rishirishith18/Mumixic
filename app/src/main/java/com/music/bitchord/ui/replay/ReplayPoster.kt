@@ -307,29 +307,25 @@ internal fun drawBackdrop(
     val colors = paletteOf(lead).map { rotated(it, hue) }
     canvas.drawColor(dimmed(colors.first()))
 
-    // Draw random artist and album covers scattered in the background
+    // Draw clean Windows Phone Metro album/artist tile mosaic in the background
     if (backgroundArt.isNotEmpty()) {
         val artPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            alpha = 80 // subtle opacity so background art is visible but blends elegantly
+            alpha = 95
         }
         val layoutAnchors = listOf(
-            Triple(0.04f, 0.10f, 340f),
-            Triple(0.66f, 0.06f, 310f),
-            Triple(0.70f, 0.38f, 360f),
-            Triple(0.02f, 0.50f, 320f),
-            Triple(0.32f, 0.70f, 380f),
-            Triple(0.68f, 0.78f, 300f),
+            Triple(0.04f, 0.08f, 320f),
+            Triple(0.38f, 0.06f, 300f),
+            Triple(0.68f, 0.10f, 310f),
+            Triple(0.06f, 0.42f, 340f),
+            Triple(0.66f, 0.40f, 340f),
+            Triple(0.32f, 0.72f, 360f),
         )
         backgroundArt.take(layoutAnchors.size).forEachIndexed { i, bmp ->
             val (fx, fy, size) = layoutAnchors[i]
             val x = POSTER_W * fx
             val y = height * fy
             val rect = RectF(x, y, x + size, y + size)
-            val corner = 32f
-            canvas.save()
-            val rotation = if (i % 2 == 0) -5f else 5f
-            canvas.rotate(rotation, x + size / 2f, y + size / 2f)
-
+            val corner = 4f
             val scale = maxOf(size / bmp.width.toFloat(), size / bmp.height.toFloat())
             val matrix = Matrix().apply {
                 setScale(scale, scale)
@@ -341,7 +337,6 @@ internal fun drawBackdrop(
             artPaint.shader = shader
             canvas.drawRoundRect(rect, corner, corner, artPaint)
             artPaint.shader = null
-            canvas.restore()
         }
     }
 
@@ -440,43 +435,26 @@ private fun drawHeader(
 ): Float {
     val label = summary.localizedLabel(context)
     val title = if (label.length == 4 && label.all { it.isDigit() }) {
-        "REVERPLAY ${label.takeLast(2)}"
+        "reverplay '${label.takeLast(2)}"
     } else {
-        "REVERPLAY · $label"
+        "reverplay · ${label.lowercase(Locale.getDefault())}"
     }
 
-    // Top Right: Clean Mumixic logo and brand text - NO BOX!
-    val brand = type.heading(42f, 0xFFFFFFFF.toInt()).apply {
-        textAlign = Paint.Align.RIGHT
+    // Top Left: Title ("reverplay '26") in clean light Metro scale
+    val titlePaint = type.heading(56f, 0xFFFFFFFF.toInt()).apply {
         setShadowLayer(8f, 0f, 3f, 0x99000000.toInt())
     }
-    val wordWidth = brand.measureText("Mumixic")
-    val brandRight = POSTER_W - MARGIN
-    val logoRight = brandRight - wordWidth - LOGO_GAP
-    val brandLeft = logoRight - LOGO_W
+    canvas.drawText(ellipsised(title, titlePaint, CONTENT_W), MARGIN, 128f, titlePaint)
 
-    // Draw Mumixic brand text & logo cleanly with no box or border container
-    canvas.drawText("Mumixic", brandRight, 126f, brand)
-    drawLogo(canvas, context, logoRight, 126f)
-
-    // Top Left: Title ("REVERPLAY '26"), cleanly bounded to never overlap the brand
-    val titlePaint = type.heading(46f, 0xFFFFFFFF.toInt()).apply {
-        setShadowLayer(8f, 0f, 3f, 0x99000000.toInt())
-    }
-    val maxTitleWidth = brandLeft - 48f - MARGIN
-    val fitTitle = ellipsised(title, titlePaint, maxTitleWidth)
-    canvas.drawText(fitTitle, MARGIN, 126f, titlePaint)
-
-    // Second Row: User's Name / Holder prominently displayed on its OWN row below
-    // Positioned cleanly at y = 188f across full CONTENT_W so it NEVER overlaps the logo!
+    // Second Row: User's Name / Holder cleanly below
     val credit = listOfNotNull(
         holder.ifBlank { context.getString(R.string.default_replay_holder) },
         memberSince?.let { context.getString(R.string.member_since_value, it) },
     ).joinToString(" · ")
-    val userPaint = type.label(30f, 0xEEFFFFFF.toInt(), tracking = 0.08f).apply {
+    val userPaint = type.label(30f, 0xEEFFFFFF.toInt(), tracking = 0.04f).apply {
         setShadowLayer(6f, 0f, 2f, 0x99000000.toInt())
     }
-    canvas.drawText(ellipsised(credit.uppercase(Locale.ROOT), userPaint, CONTENT_W), MARGIN, 190f, userPaint)
+    canvas.drawText(ellipsised(credit.lowercase(Locale.ROOT), userPaint, CONTENT_W), MARGIN, 190f, userPaint)
 
     return 290f
 }
@@ -645,13 +623,25 @@ private fun drawGenres(canvas: Canvas, context: Context, type: Fonts, summary: R
 }
 
 private fun drawFooter(canvas: Canvas, context: Context, type: Fonts) {
-    val footerText = "Mumixic REVERPLAY · " + context.getString(R.string.counted_on_device_with_bitchord)
+    val baseline = POSTER_H - 64f
+    val footerText = context.getString(R.string.counted_on_device_with_bitchord).lowercase(Locale.getDefault())
     canvas.drawText(
         footerText,
         MARGIN,
-        POSTER_H - 64f,
-        type.label(26f, 0xB3FFFFFF.toInt(), tracking = 0.05f),
+        baseline,
+        type.label(24f, 0xB3FFFFFF.toInt(), tracking = 0.03f),
     )
+
+    // Mumixic icon and brand mark positioned cleanly downward in the bottom-right footer
+    val brand = type.heading(36f, 0xFFFFFFFF.toInt()).apply {
+        textAlign = Paint.Align.RIGHT
+        setShadowLayer(6f, 0f, 2f, 0x80000000.toInt())
+    }
+    val wordWidth = brand.measureText("mumixic")
+    val brandRight = POSTER_W - MARGIN
+    val logoRight = brandRight - wordWidth - LOGO_GAP
+    canvas.drawText("mumixic", brandRight, baseline, brand)
+    drawLogo(canvas, context, logoRight, baseline)
 }
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
@@ -671,7 +661,7 @@ internal fun drawArtwork(
     circular: Boolean,
 ) {
     val bounds = RectF(x, y, x + size, y + size)
-    val radius = if (circular) size / 2f else size * 0.10f
+    val radius = if (circular) size / 2f else size * 0.03f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     if (bitmap != null) {
         val scale = size / minOf(bitmap.width, bitmap.height).toFloat()
@@ -789,17 +779,16 @@ internal fun ellipsised(text: String, paint: Paint, width: Float): String {
  * share button.
  */
 internal class Fonts(context: Context) {
-    private val heavy = font(context, R.font.sf_pro_display_heavy) ?: Typeface.DEFAULT_BOLD
-    private val semibold = font(context, R.font.sf_pro_display_semibold) ?: Typeface.DEFAULT_BOLD
-    private val regular = font(context, R.font.sf_pro_display_regular) ?: Typeface.DEFAULT
+    private val light = runCatching { Typeface.create("sans-serif-light", Typeface.NORMAL) }.getOrDefault(Typeface.SANS_SERIF)
+    private val regular = runCatching { Typeface.create("sans-serif", Typeface.NORMAL) }.getOrDefault(Typeface.SANS_SERIF)
 
-    fun heading(size: Float, color: Int) = paint(heavy, size, color)
+    fun heading(size: Float, color: Int) = paint(light, size, color)
 
     fun body(size: Float, color: Int, bold: Boolean = false) =
-        paint(if (bold) semibold else regular, size, color)
+        paint(if (bold) regular else light, size, color)
 
-    fun label(size: Float, color: Int, tracking: Float = 0.10f) =
-        paint(semibold, size, color).apply { letterSpacing = tracking }
+    fun label(size: Float, color: Int, tracking: Float = 0.06f) =
+        paint(light, size, color).apply { letterSpacing = tracking }
 
     private fun paint(face: Typeface, size: Float, color: Int) =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {

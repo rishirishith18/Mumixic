@@ -3,7 +3,6 @@ name: Android Build & Release
 on:
   push:
     branches: [main, master]
-    tags: ["v*.*.*"]
   workflow_dispatch:
     inputs:
       version:
@@ -134,24 +133,16 @@ jobs:
           prerelease: false
           files: dist/*
           body: |
-            ## What's New in Mumixic v${{ steps.version.outputs.value }}
+            Release v${{ steps.version.outputs.value }}
 
-            ### 🔍 Liquid Glass Navigation & Search Polish
-            - **In-Place Expandable Search Bar**: Tapping the search button in Liquid Glass mode expands smoothly into a floating glass search bar without navigating away from the current view.
-            - **Soft Keyboard Alignment**: Configured `adjustResize` and reactive `glassBarInsets` so the floating search bar sits gracefully above the soft keyboard without clipping.
-            - **Seamless Dismissal**: System back gestures and the search close button cleanly collapse search back to the navigation bar.
-
-            ### 🎨 Settings & Branding Polish
-            - **Quick Appearance Access**: Moved the **Liquid Glass** toggle directly into the main **Settings** page under **Appearance**.
-            - **Emblem Branding**: Positioned the clean Mumixic mark icon at the top-left opposite the profile avatar (clean emblem, no text).
-            - **Streamlined Pivot Headers**: Cleaned up the header layout by removing redundant page titles above Windows Phone pivot tabs.
-
-            ### ✨ Micro-Interactions & Liquid Motion
-            - **Play/Pause Morph**: Fluid SVG path morphing between the Play triangle and Pause bars with natural spring bounce physics.
-            - **3D Parallax Tilt**: Album artwork dynamically tilts in 3D perspective (`rotationY`, `rotationZ`, and perspective `cameraDistance`) in response to horizontal gestures and swipes.
-            - **Heart / Favorite Burst**: Tapping favorite triggers a tactile bounce accompanied by a 12-particle colorful radial spark explosion.
-
-            ### 🎵 Audio Quality Typography
-            - Replaced bulky pill badges with a clean, unobtrusive typographic indicator directly below artist credits (`Hi-Res Lossless`, `Lossless`, `High Quality · 320 kbps`).
+            - Redesigned Now Playing with a Windows Phone Pivot tab switcher (now playing, lyrics, up next)
+            - Enlarged Windows Phone Pivot tab switcher typography and fixed header alignment across tabs
+            - Removed Vinyl and Cover Flow styles and centered the classic square player layout
+            - Kept full-bleed dimmed artwork across Now Playing, Lyrics, and Up Next without background blur
+            - Restored round playback transport buttons with a tactile seek circle and removed bitrate info below the scrubber
+            - Updated Search with Metro Light typography and removed Trending Now chips
+            - Grouped Settings under sliding Pivot tabs with 3D Metro Turnstile transitions and Metro-styled dialogs
+            - Added Play/Pause morphing, 3D tilt, and star burst micro-interactions
+            - Reduced APK size with R8 minification, resource shrinking, and locale filtering
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

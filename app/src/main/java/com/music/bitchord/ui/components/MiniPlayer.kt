@@ -12,13 +12,16 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
@@ -37,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -57,18 +61,18 @@ import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.sharedui.resources.Res as SharedRes
-import com.music.bitchord.sharedui.resources.ic_player_next
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.player.PlayerDock
-import dev.chrisbanes.haze.HazeState
+import androidx.compose.ui.graphics.RectangleShape
+import com.music.bitchord.ui.theme.ZuneGradientBrush
+import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroTilt
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -345,7 +349,7 @@ fun MiniPlayer(
     song: Song,
     isPlaying: Boolean,
     isLoading: Boolean,
-    hazeState: HazeState,
+    hazeState: dev.chrisbanes.haze.HazeState,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -357,19 +361,17 @@ fun MiniPlayer(
     dock: PlayerDock? = null,
     /** Dragging the bar up into the player. */
     pull: MiniPlayerPull? = null,
+    /** Live track progress 0..1 drawn as an ultra-thin Zune hairline along the top edge. */
+    progressFraction: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
-    // percent rather than a dp figure, so the corner stays exactly half the
-    // height if the row's contents ever change it — which is what keeps a pill
-    // a pill instead of a rounded rectangle. Same idiom as [FloatingBottomBar]
-    // directly below it, so the two shapes are the same family.
-    val shape = RoundedCornerShape(percent = 50)
-    Box(
+    val shape = RectangleShape
+    Column(
         modifier = modifier
-            .padding(horizontal = BAR_GUTTER)
-            // Ahead of the surface, so a pull lifts the whole of it, frost and all.
+            .fillMaxWidth()
+            // Ahead of the surface, so a pull lifts the whole of it.
             .miniPlayerGestures(
                 pull = pull,
                 onNext = {
@@ -383,29 +385,36 @@ fun MiniPlayer(
                 locked = controlsLocked,
                 onBlocked = onBlockedControl,
             )
+            .metroTilt(maxAngle = 2f, pressScale = 0.99f)
             .clip(shape)
-            .then(
-                if (reduceDynamicBlur) {
-                    Modifier.background(MaterialTheme.colorScheme.surface)
-                } else {
-                    Modifier.optimizedHazeEffect(
-                        state = hazeState,
-                        style = HazeMaterials.thin(MaterialTheme.colorScheme.surface),
-                    )
-                },
-            )
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
-            // Deliberately silent: the whole bar is the target, so it catches
-            // stray taps meant for the page behind it, and the sheet rising is
-            // its own confirmation. The glyphs on it still buzz.
+            .background(MaterialTheme.colorScheme.surface)
             .clickable(onClick = onExpand),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Ultra-thin Zune progress hairline along the top border
+        val progressBrush = ZuneGradientBrush
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp),
+        ) {
+            drawRect(color = Color.White.copy(alpha = 0.16f))
+            val fraction = progressFraction().coerceIn(0f, 1f)
+            if (fraction > 0f) {
+                drawRect(
+                    brush = progressBrush,
+                    size = androidx.compose.ui.geometry.Size(size.width * fraction, size.height),
+                )
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    horizontal = ROW_PADDING_HORIZONTAL,
-                    vertical = ROW_PADDING_VERTICAL,
+                    start = PAGE_GUTTER,
+                    end = PAGE_GUTTER,
+                    top = 8.dp,
+                    bottom = 8.dp,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -413,13 +422,13 @@ fun MiniPlayer(
                 model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
                 contentDescription = null,
                 modifier = Modifier
-                    .size(40.dp)
-                    .playerDockArt(dock, ART_CORNER)
-                    .clip(RoundedCornerShape(ART_CORNER))
-                    .thumbnailBorder(RoundedCornerShape(ART_CORNER))
+                    .size(42.dp)
+                    .playerDockArt(dock, 0.dp)
+                    .clip(RectangleShape)
+                    .thumbnailBorder(RectangleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 ExplicitSongTitle(
                     song = song,
@@ -434,44 +443,87 @@ fun MiniPlayer(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            // Round outlined Previous button
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .metroTilt(enabled = !controlsLocked, maxAngle = 6f)
+                    .clip(CircleShape)
+                    .border(
+                        width = 1.25.dp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = if (controlsLocked) 0.3f else 0.85f),
+                        shape = CircleShape,
+                    )
+                    .clickable(enabled = !controlsLocked) {
+                        haptics.play(Haptic.SkipPrevious)
+                        onPrevious()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_widget_previous),
+                    contentDescription = stringResource(R.string.widget_previous),
+                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (controlsLocked) 0.3f else 1f),
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
             if (isLoading) {
-                Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = ZunePink,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(SPINNER_SIZE),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             } else {
-                IconButton(
-                    onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        onPlayPause()
-                    },
-                    modifier = Modifier.size(GLYPH_SLOT),
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .metroTilt(maxAngle = 6f)
+                        .clip(CircleShape)
+                        .border(
+                            width = 1.5.dp,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.90f),
+                            shape = CircleShape,
+                        )
+                        .clickable {
+                            haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                            onPlayPause()
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
                         tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(GLYPH_SIZE),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
-            Spacer(Modifier.width(TRANSPORT_GAP))
-            // Faded and inert rather than removed while the host holds the
-            // controls, so the bar keeps its shape — see [controlsLocked].
-            IconButton(
-                onClick = {
-                    haptics.play(Haptic.SkipNext)
-                    onNext()
-                },
-                enabled = !controlsLocked,
-                modifier = Modifier.size(GLYPH_SLOT),
+            Spacer(Modifier.width(8.dp))
+            // Round outlined Next button
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .metroTilt(enabled = !controlsLocked, maxAngle = 6f)
+                    .clip(CircleShape)
+                    .border(
+                        width = 1.25.dp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = if (controlsLocked) 0.3f else 0.85f),
+                        shape = CircleShape,
+                    )
+                    .clickable(enabled = !controlsLocked) {
+                        haptics.play(Haptic.SkipNext)
+                        onNext()
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                MiniPlayerNextGlyph(
-                    tint = MaterialTheme.colorScheme.onBackground
-                        .copy(alpha = if (controlsLocked) 0.3f else 1f),
+                Icon(
+                    painter = painterResource(R.drawable.ic_widget_next),
+                    contentDescription = stringResource(R.string.widget_next),
+                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (controlsLocked) 0.3f else 1f),
+                    modifier = Modifier.size(15.dp),
                 )
             }
         }
@@ -489,7 +541,7 @@ fun MiniPlayer(
 @Composable
 internal fun MiniPlayerNextGlyph(tint: Color) {
     Icon(
-        painter = painterResource(SharedRes.drawable.ic_player_next),
+        painter = painterResource(R.drawable.ic_widget_next),
         contentDescription = stringResource(R.string.widget_next),
         tint = tint,
         modifier = Modifier

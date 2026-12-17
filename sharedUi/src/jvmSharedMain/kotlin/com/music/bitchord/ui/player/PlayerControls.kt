@@ -63,7 +63,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -111,12 +113,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
+import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroTilt
 import com.music.bitchord.ui.icons.BitChordIcons
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.settings.TrackAnalysisState
 import com.music.bitchord.data.settings.AudioQuality
+import androidx.compose.ui.graphics.RectangleShape
 import com.music.bitchord.data.model.Song
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -452,14 +457,12 @@ internal fun TransportRow(
     onNext: () -> Unit,
     compact: Boolean = false,
 ) {
-    val playSize = if (compact) 58.dp else 74.dp
-    val playTouch = if (compact) 76.dp else 92.dp
-    val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
+    val playSize = if (compact) 48.dp else 66.dp
+    val playTouch = if (compact) 64.dp else 74.dp
+    val skipSize = if (compact) 34.dp else PLAYER_SKIP_ICON_SIZE
     Row(
         modifier = Modifier.fillMaxWidth(),
-        // SpaceAround, not SpaceEvenly: the outer margins take half a gap, so
-        // the three buttons spread a little further apart from each other.
-        horizontalArrangement = Arrangement.SpaceAround,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 18.dp else 26.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TransportGlyph(
@@ -716,15 +719,17 @@ internal fun CircleGlyph(
     haptic: Haptic = Haptic.Tap,
 ) {
     val haptics = rememberHaptics()
-    val discAlpha by animateFloatAsState(
-        targetValue = if (active) 0.34f else 0.18f,
-        label = "glyphDisc",
-    )
     Box(
         modifier = Modifier
             .size(34.dp)
+            .metroTilt(maxAngle = 5f)
             .clip(CircleShape)
-            .background(LocalPlayerTint.current.copy(alpha = discAlpha))
+            .border(
+                width = 1.5.dp,
+                color = LocalPlayerTint.current.copy(alpha = if (active) 1f else 0.78f),
+                shape = CircleShape,
+            )
+            .background(if (active) LocalPlayerTint.current.copy(alpha = 0.14f) else Color.Transparent)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -743,7 +748,7 @@ internal fun CircleGlyph(
                 imageVector = glyph,
                 contentDescription = contentDescription,
                 tint = LocalPlayerTint.current,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -767,33 +772,17 @@ internal fun MorphingPlayPauseButton(
     val scope = rememberCoroutineScope()
     val bounceScale = remember { Animatable(1f) }
 
-    // Spring-driven morph progress (0f = Play, 1f = Pause)
-    val morphProgress by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.64f,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "playPauseMorph",
-    )
-
-    // Subtle organic rotation during morph
-    val rotation by animateFloatAsState(
-        targetValue = if (isPlaying) 0f else -10f,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
-        label = "playPauseRotation",
-    )
-
     Box(
         modifier = modifier
             .size(touchSize)
+            .metroTilt(maxAngle = 5f)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             ) {
                 haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
                 scope.launch {
-                    bounceScale.snapTo(0.82f)
+                    bounceScale.snapTo(0.84f)
                     bounceScale.animateTo(
                         targetValue = 1f,
                         animationSpec = spring(
@@ -807,97 +796,43 @@ internal fun MorphingPlayPauseButton(
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(
+        Box(
             modifier = Modifier
                 .size(size)
+                .border(2.dp, tint, CircleShape)
                 .graphicsLayer {
                     scaleX = bounceScale.value
                     scaleY = bounceScale.value
-                    rotationZ = rotation
                 },
+            contentAlignment = Alignment.Center,
         ) {
-            val glyphSize = minOf(this.size.width, this.size.height) * 0.52f
-            val cx = this.size.width / 2f
-            val cy = this.size.height / 2f
-
-            val p = morphProgress.coerceIn(0f, 1f)
-
-            // PAUSE geometry: two vertical rounded bars
-            val barW = glyphSize * 0.28f
-            val barH = glyphSize * 0.90f
-            val gap = glyphSize * 0.32f
-
-            val pauseLeftL = cx - gap / 2f - barW
-            val pauseLeftR = cx - gap / 2f
-            val pauseRightL = cx + gap / 2f
-            val pauseRightR = cx + gap / 2f + barW
-            val pauseTop = cy - barH / 2f
-            val pauseBottom = cy + barH / 2f
-
-            // PLAY geometry: unified triangle pointing right
-            val triW = glyphSize * 0.88f
-            val triH = glyphSize * 0.95f
-            val playLeft = cx - triW * 0.44f
-            val playApex = cx + triW * 0.56f
-            val playMid = (playLeft + playApex) / 2f
-            val playTop = cy - triH / 2f
-            val playBottom = cy + triH / 2f
-            val playMidTop = cy - triH * 0.26f
-            val playMidBottom = cy + triH * 0.26f
-
-            val cornerRadius = glyphSize * 0.08f * p + glyphSize * 0.09f * (1f - p)
-
-            // Interpolated Left Bar vertices
-            val lTL = Offset(playLeft + (pauseLeftL - playLeft) * p, playTop + (pauseTop - playTop) * p)
-            val lTR = Offset(playMid + (pauseLeftR - playMid) * p, playMidTop + (pauseTop - playMidTop) * p)
-            val lBR = Offset(playMid + (pauseLeftR - playMid) * p, playMidBottom + (pauseBottom - playMidBottom) * p)
-            val lBL = Offset(playLeft + (pauseLeftL - playLeft) * p, playBottom + (pauseBottom - playBottom) * p)
-
-            // Interpolated Right Bar vertices
-            val rTL = Offset(playMid + (pauseRightL - playMid) * p, playMidTop + (pauseTop - playMidTop) * p)
-            val rTR = Offset(playApex + (pauseRightR - playApex) * p, cy + (pauseTop - cy) * p)
-            val rBR = Offset(playApex + (pauseRightR - playApex) * p, cy + (pauseBottom - cy) * p)
-            val rBL = Offset(playMid + (pauseRightL - playMid) * p, playMidBottom + (pauseBottom - playMidBottom) * p)
-
-            fun DrawScope.drawRoundedPolygon(v0: Offset, v1: Offset, v2: Offset, v3: Offset, r: Float) {
-                val path = Path()
-                val pts = listOf(v0, v1, v2, v3)
-                for (i in 0..3) {
-                    val prev = pts[(i + 3) % 4]
-                    val curr = pts[i]
-                    val next = pts[(i + 1) % 4]
-
-                    val vPrev = prev - curr
-                    val vNext = next - curr
-                    val dPrev = vPrev.getDistance()
-                    val dNext = vNext.getDistance()
-
-                    val clampedR = minOf(r, dPrev * 0.45f, dNext * 0.45f)
-                    if (clampedR <= 0.5f || dPrev < 1f || dNext < 1f) {
-                        if (i == 0) path.moveTo(curr.x, curr.y) else path.lineTo(curr.x, curr.y)
-                    } else {
-                        val pStart = curr + (vPrev / dPrev) * clampedR
-                        val pEnd = curr + (vNext / dNext) * clampedR
-                        if (i == 0) {
-                            path.moveTo(pStart.x, pStart.y)
-                        } else {
-                            path.lineTo(pStart.x, pStart.y)
-                        }
-                        path.quadraticTo(curr.x, curr.y, pEnd.x, pEnd.y)
-                    }
+            Crossfade(
+                targetState = isPlaying,
+                animationSpec = tween(durationMillis = 180),
+                label = "playPauseCrossfade",
+            ) { playing ->
+                if (playing) {
+                    Icon(
+                        imageVector = Icons.Rounded.Pause,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(size * 0.48f),
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(size * 0.52f).offset(x = 1.5.dp),
+                    )
                 }
-                path.close()
-                drawPath(path, color = tint)
             }
-
-            drawRoundedPolygon(lTL, lTR, lBR, lBL, cornerRadius)
-            drawRoundedPolygon(rTL, rTR, rBR, rBL, cornerRadius)
         }
     }
 }
 
 /**
- * Heart Favorite button with tactile bounce and colorful particle explosion.
+ * Star Favorite button with tactile bounce and colorful particle explosion.
  */
 @Composable
 internal fun FavoriteHeartButton(
@@ -905,24 +840,26 @@ internal fun FavoriteHeartButton(
     onToggleLike: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = LocalPlayerTint.current,
+    buttonSize: Dp = 34.dp,
+    iconSize: Dp = 19.dp,
+    showBackground: Boolean = true,
 ) {
     val haptics = rememberHaptics()
-    val scope = rememberCoroutineScope()
-    val heartScale = remember { Animatable(1f) }
+    val starScale = remember { Animatable(1f) }
     val burstProgress = remember { Animatable(0f) }
 
     LaunchedEffect(liked) {
         if (liked) {
             launch {
-                heartScale.snapTo(0.72f)
-                heartScale.animateTo(
+                starScale.snapTo(0.72f)
+                starScale.animateTo(
                     targetValue = 1.35f,
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioMediumBouncy,
                         stiffness = Spring.StiffnessMediumLow,
                     ),
                 )
-                heartScale.animateTo(
+                starScale.animateTo(
                     targetValue = 1f,
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioNoBouncy,
@@ -941,15 +878,22 @@ internal fun FavoriteHeartButton(
     }
 
     val discAlpha by animateFloatAsState(
-        targetValue = if (liked) 0.34f else 0.18f,
-        label = "heartDisc",
+        targetValue = if (!showBackground) 0f else if (liked) 0.34f else 0.18f,
+        label = "starDisc",
     )
 
     Box(
         modifier = modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(tint.copy(alpha = discAlpha))
+            .size(buttonSize)
+            .then(
+                if (showBackground) {
+                    Modifier
+                        .clip(CircleShape)
+                        .background(tint.copy(alpha = discAlpha))
+                } else {
+                    Modifier.metroTilt(maxAngle = 6f)
+                },
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -961,6 +905,7 @@ internal fun FavoriteHeartButton(
     ) {
         if (burstProgress.value > 0f && burstProgress.value < 1f) {
             val progress = burstProgress.value
+            val accent = ZunePink
             Canvas(
                 modifier = Modifier
                     .size(80.dp)
@@ -974,12 +919,11 @@ internal fun FavoriteHeartButton(
                 val currentR = minR + (maxR - minR) * progress
 
                 val colors = listOf(
-                    Color(0xFFFF2D55), // Hot Pink
-                    Color(0xFFFF375F), // Crimson Heart
-                    Color(0xFFFF9F0A), // Warm Amber
-                    Color(0xFFAF52DE), // Royal Violet
-                    Color(0xFFFFD60A), // Neon Gold
-                    Color(0xFF32ADE6), // Electric Cyan
+                    accent,
+                    Color(0xFFFFD60A),
+                    Color(0xFFFF9F0A),
+                    Color(0xFFAF52DE),
+                    Color(0xFF32ADE6),
                 )
 
                 for (i in 0 until particleCount) {
@@ -1013,14 +957,14 @@ internal fun FavoriteHeartButton(
         }
 
         Icon(
-            imageVector = if (liked) BitChordIcons.HeartFilled else BitChordIcons.Heart,
+            imageVector = if (liked) BitChordIcons.StarFilled else BitChordIcons.Star,
             contentDescription = stringResource(if (liked) Res.string.remove_from_liked else Res.string.like),
-            tint = if (liked) Color(0xFFFF2D55) else tint,
+            tint = if (liked) ZunePink else tint,
             modifier = Modifier
-                .size(19.dp)
+                .size(iconSize)
                 .graphicsLayer {
-                    scaleX = heartScale.value
-                    scaleY = heartScale.value
+                    scaleX = starScale.value
+                    scaleY = starScale.value
                 },
         )
     }
@@ -1052,6 +996,13 @@ private fun TransportGlyph(
     Box(
         modifier = Modifier
             .size(touchSize)
+            .metroTilt(enabled = enabled, maxAngle = 5f)
+            .clip(CircleShape)
+            .border(
+                width = 1.5.dp,
+                color = Color.White.copy(alpha = alpha * 0.9f),
+                shape = CircleShape,
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1067,21 +1018,21 @@ private fun TransportGlyph(
             contentDescription = contentDescription,
             tint = Color.White.copy(alpha = alpha),
             modifier = Modifier
-                .size(size)
+                .size(size * 0.55f)
                 .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
         )
     }
 }
 
 /** The skip glyphs' width, and their touch box, beside the larger play button. */
-private val PLAYER_SKIP_ICON_SIZE = 53.dp
-private val PLAYER_SKIP_TOUCH_SIZE = 53.dp
+private val PLAYER_SKIP_ICON_SIZE = 40.dp
+private val PLAYER_SKIP_TOUCH_SIZE = 46.dp
 
 /**
  * The skip glyphs are drawn a little flatter than they are wide, so the pair
  * reads lower and longer next to the play button without losing any width.
  */
-private const val PLAYER_SKIP_HEIGHT_SCALE = 0.85f
+private const val PLAYER_SKIP_HEIGHT_SCALE = 0.90f
 
 private val BOTTOM_ACTION_SIZE = 44.dp
 
@@ -1133,8 +1084,12 @@ private fun Pill(
     Row(
         modifier = modifier
             .height(BOTTOM_ACTION_SIZE)
-            .clip(CircleShape)
-            .background(LocalPlayerTint.current.copy(alpha = 0.12f))
+            .clip(RectangleShape)
+            .border(
+                width = 1.5.dp,
+                color = LocalPlayerTint.current.copy(alpha = 0.75f),
+                shape = RectangleShape,
+            )
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = 0.82f,
@@ -1152,7 +1107,7 @@ private fun PillDivider() {
         Modifier
             .width(1.dp)
             .fillMaxHeight()
-            .background(LocalPlayerTint.current.copy(alpha = 0.20f)),
+            .background(LocalPlayerTint.current.copy(alpha = 0.45f)),
     )
 }
 
@@ -1376,7 +1331,7 @@ internal fun OutputCaption(
 }
 
 /** The three fields of a party the player draws — see [OutputPartyPill]. */
-private data class PartyBadge(
+internal data class PartyBadge(
     val inParty: Boolean,
     val members: Int,
     val hostFirstName: String?,
@@ -1420,7 +1375,7 @@ internal fun rememberControlsLocked(): Boolean {
  * of these three fields.
  */
 @Composable
-private fun rememberPartyBadge(): PartyBadge {
+internal fun rememberPartyBadge(): PartyBadge {
     val badges = remember {
         PlayerPlatform.host.party.map { it.badge() }.distinctUntilChanged()
     }
@@ -1454,9 +1409,15 @@ private fun BottomGlyph(
     Box(
         modifier = Modifier
             .size(BOTTOM_ACTION_SIZE)
+            .metroTilt(maxAngle = 5f)
             .clip(CircleShape)
+            .border(
+                width = 1.5.dp,
+                color = LocalPlayerTint.current.copy(alpha = if (highlighted) 1f else 0.75f),
+                shape = CircleShape,
+            )
             .background(
-                if (highlighted) LocalPlayerTint.current.copy(alpha = 0.20f) else Color.Transparent,
+                if (highlighted) LocalPlayerTint.current.copy(alpha = 0.14f) else Color.Transparent,
             )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -1472,20 +1433,20 @@ private fun BottomGlyph(
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        val tint = LocalPlayerTint.current.copy(alpha = if (highlighted) 1f else 0.75f)
+        val tint = LocalPlayerTint.current.copy(alpha = if (highlighted) 1f else 0.85f)
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = tint,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(20.dp),
             )
         } else if (label != null) {
             Text(
                 text = label,
                 color = tint,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
             )
         }
     }
@@ -1506,7 +1467,7 @@ internal fun Modifier.opensPage(browseId: String?, onOpen: (String) -> Unit): Mo
  * title row above it answer a finger the same way, rather than one drawing a
  * rounded ripple and the other a square one.
  */
-private val LinkPressShape = RoundedCornerShape(6.dp)
+private val LinkPressShape = RectangleShape
 
 /** How fast the title/artist marquee crawls — unhurried, not a ticker. */
 private const val MARQUEE_DP_PER_SEC = 26f
@@ -1856,13 +1817,11 @@ private fun LosslessOrStats(
             modifier = modifier,
         )
         nerdStats?.isLossless == true -> LosslessLabel(
-            // Same line Tidal, Qobuz and Apple Music draw it at — see
-            // [NerdStats.Snapshot.isHiRes].
-            text = stringResource(if (nerdStats.isHiRes) Res.string.hi_res_lossless else Res.string.lossless),
+            text = buildString {
+                append(stringResource(if (nerdStats.isHiRes) Res.string.hi_res_lossless else Res.string.lossless))
+                codecLabel(nerdStats.mimeType)?.let { append(" · $it") }
+            },
             iconPainter = painterResource(Res.drawable.ic_lossless),
-            // Shimmer is reserved for the thing that was asked for and
-            // confirmed. It is what makes the badge read as an achievement
-            // rather than a label, which only one of these two is.
             animated = true,
             modifier = modifier,
         )
@@ -1872,19 +1831,31 @@ private fun LosslessOrStats(
             iconPainter = painterResource(Res.drawable.ic_dolby_atmos),
             modifier = modifier,
         )
-        // Lossy, but the good end of lossy — a module's 320kbps tier, which
-        // for a great many tracks is the best copy that exists anywhere the
-        // app can reach. See [NerdStats.Snapshot.isHiQuality].
         nerdStats?.isHiQuality == true -> LosslessLabel(
-            text = stringResource(Res.string.high_quality),
+            text = buildString {
+                append(stringResource(Res.string.high_quality))
+                codecLabel(nerdStats.mimeType)?.let { append(" · $it") }
+                nerdStats.bitrateKbps?.let { append(" · $it kbps") }
+            },
             animated = false,
             iconPainter = rememberVectorPainter(Icons.Rounded.Headphones),
-            // A Material glyph's own size is 24dp; the badge's are drawn small.
             iconSize = 13.dp,
             modifier = modifier,
         )
-        // Below that, no badge: "Medium Quality" and "Data Saver" are gone.
-        // The space under the bar is kept for what is worth announcing.
+        nerdStats != null -> {
+            val codec = codecLabel(nerdStats.mimeType)
+            val bitrate = nerdStats.bitrateKbps?.let { "$it kbps" }
+            val label = listOfNotNull(codec, bitrate).joinToString(" · ")
+            if (label.isNotEmpty()) {
+                LosslessLabel(
+                    text = label,
+                    animated = false,
+                    iconPainter = rememberVectorPainter(Icons.Rounded.Headphones),
+                    iconSize = 13.dp,
+                    modifier = modifier,
+                )
+            }
+        }
         else -> {}
     }
 }

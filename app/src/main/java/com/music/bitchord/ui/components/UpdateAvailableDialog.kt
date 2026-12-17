@@ -1,11 +1,15 @@
 package com.music.bitchord.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -26,59 +29,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.halilibo.richtext.markdown.Markdown
 import com.halilibo.richtext.ui.RichTextStyle
 import com.halilibo.richtext.ui.material3.RichText
 import com.music.bitchord.R
 import com.music.bitchord.data.AppUpdateChecker
-import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroTilt
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
+import java.util.Locale
 
-/** UIAlertController's own metrics: fixed narrow width, 14pt corner, 44pt rows. */
-internal val ALERT_WIDTH = 270.dp
-internal val ALERT_CORNER = 14.dp
+/** Shared Metro dialog metrics: sharp 0dp corners, clean dark scrim, uniform action height. */
+internal val ALERT_WIDTH = 312.dp
+internal val ALERT_CORNER = 0.dp
 internal val ACTION_HEIGHT = 44.dp
 
-/**
- * The dim behind the alert. Flat on purpose — the glass is the card, and
- * blurring the wallpaper *behind* it too leaves nothing for the card to be
- * frosted against, which is what made this read as a grey box before.
- */
-internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.28f)
+internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.72f)
 
 private val DOWNLOAD_ROW_HEIGHT = 4.dp
-
-/** How much of the card's height the release notes are allowed to fill before scrolling. */
 private val NOTES_MAX_HEIGHT = 220.dp
 
 /**
- * Once-per-launch nudge that a newer build is on GitHub Releases — the top
- * bar's [Icons.Rounded.Upgrade][androidx.compose.material.icons.rounded.Upgrade]
- * icon is the quiet, always-there version of this; this is the one-time,
- * hard-to-miss version shown the moment the check comes back.
- *
- * Shaped like an iOS system alert, which is the same lineage as the rest of the
- * app's Apple Music styling: frosted card, hairline rules, full-width actions
- * stacked under the message rather than a Material button pair in the corner.
- *
- * The update round trip happens here rather than in a browser: Download pulls
- * the release's APK into the app cache (progress fills the hairline under the
- * message), then Install hands it to the system installer. Where the release
- * carries no APK at all, the actions fall back to opening the releases page.
- *
- * Sits over the whole app as an overlay rather than an Android [Dialog][androidx.compose.ui.window.Dialog]
- * so its glass can sample the same [HazeState] the rest of the app's frosted
- * surfaces use, the way [FrostedTopBar] and [MiniPlayer] already do.
+ * Metro-styled OTA Software Update dialog with sharp corners, Zune accent strip,
+ * light Windows Phone typography, release notes, and rectangular Metro action buttons.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun UpdateAvailableDialog(
     version: String,
@@ -91,18 +74,12 @@ fun UpdateAvailableDialog(
     onOpenReleasePage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val state by AppUpdateChecker.download.collectAsStateWithLifecycle()
-    val shape = RoundedCornerShape(ALERT_CORNER)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(SCRIM_COLOR)
-            // Tapping the scrim reads the same as Remind Me Later — nothing
-            // about this update is mandatory, so backing out of it should be as
-            // easy as getting into it. Mid-download it only closes the sheet;
-            // the download keeps going and the top-bar icon reopens this.
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -113,40 +90,45 @@ fun UpdateAvailableDialog(
         Column(
             modifier = Modifier
                 .width(ALERT_WIDTH)
-                .clip(shape)
-                .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
-                    } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
-                    },
-                )
-                // Swallows the tap before it reaches the scrim behind, so
-                // touching the card itself never dismisses it.
+                .clip(RectangleShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.5.dp, MaterialTheme.colorScheme.outline, RectangleShape)
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = {},
                 ),
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(ZunePink),
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 19.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.software_update),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.W600,
+                    text = "OTA UPDATE · V$version".uppercase(Locale.ROOT),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.1.sp,
+                    ),
+                    color = ZunePink,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.software_update).lowercase(Locale.ROOT),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = (-0.6).sp,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
                 )
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = when (state) {
                         is AppUpdateChecker.DownloadState.Downloading ->
@@ -158,35 +140,28 @@ fun UpdateAvailableDialog(
                         else ->
                             stringResource(R.string.update_available_body, version)
                     },
-                    modifier = Modifier.padding(top = 4.dp),
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
                     ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
                 )
 
-                // The download's progress, drawn as a thin fill across a
-                // hairline track — same weight as [AlertRule], so it reads as
-                // part of the card rather than a widget bolted onto it.
                 val downloading = state as? AppUpdateChecker.DownloadState.Downloading
                 if (downloading != null || state is AppUpdateChecker.DownloadState.Failed) {
                     Box(
                         Modifier
-                            .padding(top = 12.dp)
+                            .padding(top = 14.dp)
                             .fillMaxWidth()
                             .height(DOWNLOAD_ROW_HEIGHT)
-                            .clip(RoundedCornerShape(DOWNLOAD_ROW_HEIGHT / 2))
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
                     ) {
                         if (downloading != null && downloading.fraction > 0f) {
                             Box(
                                 Modifier
                                     .fillMaxWidth(downloading.fraction)
                                     .height(DOWNLOAD_ROW_HEIGHT)
-                                    .clip(RoundedCornerShape(DOWNLOAD_ROW_HEIGHT / 2))
-                                    .background(MaterialTheme.colorScheme.primary),
+                                    .background(ZunePink),
                             )
                         }
                     }
@@ -195,41 +170,29 @@ fun UpdateAvailableDialog(
                     Text(
                         text = (state as AppUpdateChecker.DownloadState.Failed).message,
                         modifier = Modifier.padding(top = 6.dp),
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                         color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center,
                     )
                 }
 
-                // The release's own notes, rendered as Markdown rather than
-                // dumped as raw text — GitHub release bodies lean on headings,
-                // bullet lists and bold for the changelog, and those are the
-                // whole point of reading this before installing.
                 if (!notes.isNullOrBlank()) {
-                    AlertRule(modifier = Modifier.padding(top = 12.dp))
+                    Spacer(Modifier.height(14.dp))
+                    AlertRule()
                     Text(
-                        text = stringResource(R.string.whats_new),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.W600,
+                        text = stringResource(R.string.whats_new).lowercase(Locale.ROOT),
+                        modifier = Modifier.padding(top = 10.dp),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp,
                         ),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                        textAlign = TextAlign.Start,
+                        color = ZunePink,
                     )
                     Box(
                         modifier = Modifier
-                            .padding(top = 4.dp)
+                            .padding(top = 6.dp)
                             .heightIn(max = NOTES_MAX_HEIGHT)
                             .verticalScroll(rememberScrollState()),
                     ) {
-                        // RichText's Material3 Text leans on LocalContentColor,
-                        // which nothing here provides — this card is a plain
-                        // Column.background(...), not a Surface, so without
-                        // this the notes render at LocalContentColor's black
-                        // default regardless of theme.
                         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                             RichText(style = RichTextStyle.Default) {
                                 Markdown(notes)
@@ -237,27 +200,71 @@ fun UpdateAvailableDialog(
                         }
                     }
                 }
-            }
 
-            AlertRule()
-            when (state) {
-                is AppUpdateChecker.DownloadState.Downloading -> {
-                    AlertAction(label = stringResource(R.string.cancel), emphasised = false, onClick = onCancelDownload)
-                }
-                is AppUpdateChecker.DownloadState.Ready -> {
-                    AlertAction(label = stringResource(R.string.install_now), emphasised = true, onClick = onInstall)
-                    AlertRule()
-                    AlertAction(label = stringResource(R.string.later), emphasised = false, onClick = onDismiss)
-                }
-                is AppUpdateChecker.DownloadState.Failed -> {
-                    AlertAction(label = stringResource(R.string.try_again), emphasised = true, onClick = onDownload)
-                    AlertRule()
-                    AlertAction(label = stringResource(R.string.open_releases_page), emphasised = false, onClick = onOpenReleasePage)
-                }
-                else -> {
-                    AlertAction(label = stringResource(R.string.download_now), emphasised = true, onClick = onDownload)
-                    AlertRule()
-                    AlertAction(label = stringResource(R.string.remind_me_later), emphasised = false, onClick = onDismiss)
+                Spacer(Modifier.height(18.dp))
+                when (state) {
+                    is AppUpdateChecker.DownloadState.Downloading -> {
+                        MetroDialogButton(
+                            label = stringResource(R.string.cancel),
+                            primary = false,
+                            onClick = onCancelDownload,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    is AppUpdateChecker.DownloadState.Ready -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            MetroDialogButton(
+                                label = stringResource(R.string.later),
+                                primary = false,
+                                onClick = onDismiss,
+                                modifier = Modifier.weight(1f),
+                            )
+                            MetroDialogButton(
+                                label = stringResource(R.string.install_now),
+                                primary = true,
+                                onClick = onInstall,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    is AppUpdateChecker.DownloadState.Failed -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MetroDialogButton(
+                                label = stringResource(R.string.try_again),
+                                primary = true,
+                                onClick = onDownload,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            MetroDialogButton(
+                                label = stringResource(R.string.open_releases_page),
+                                primary = false,
+                                onClick = onOpenReleasePage,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                    else -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            MetroDialogButton(
+                                label = stringResource(R.string.later),
+                                primary = false,
+                                onClick = onDismiss,
+                                modifier = Modifier.weight(1f),
+                            )
+                            MetroDialogButton(
+                                label = stringResource(R.string.download_now),
+                                primary = true,
+                                onClick = onDownload,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -265,15 +272,147 @@ fun UpdateAvailableDialog(
 }
 
 /**
- * Full-bleed action row. Tinted rather than filled, so the two read as equals
- * in weight and only the font differentiates the default action — the alert's
- * whole point is that neither choice is a trap.
- *
- * [destructive] is the one exception to that: an action that deletes something
- * is red in this lineage, because the point there *is* to break the symmetry.
- * It stays a plain row rather than a filled button, so it reads as a warning
- * and not as the thing to press.
+ * Reusable Windows Phone / Metro UI dialog replacement for stock Material [AlertDialog].
  */
+@Composable
+fun MetroDialog(
+    onDismissRequest: () -> Unit,
+    title: String,
+    eyebrow: String? = null,
+    confirmLabel: String? = null,
+    onConfirm: (() -> Unit)? = null,
+    confirmEnabled: Boolean = true,
+    confirmDestructive: Boolean = false,
+    dismissLabel: String? = null,
+    onDismissButton: (() -> Unit)? = null,
+    dismissEnabled: Boolean = true,
+    body: @Composable () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.88f)
+                .width(ALERT_WIDTH)
+                .clip(RectangleShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.5.dp, MaterialTheme.colorScheme.outline, RectangleShape),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(ZunePink),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+            ) {
+                if (eyebrow != null) {
+                    Text(
+                        text = eyebrow.uppercase(Locale.ROOT),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.1.sp,
+                        ),
+                        color = ZunePink,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+                Text(
+                    text = title.lowercase(Locale.ROOT),
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = (-0.5).sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(12.dp))
+                body()
+                if (confirmLabel != null || dismissLabel != null) {
+                    Spacer(Modifier.height(18.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (dismissLabel != null && onDismissButton != null) {
+                            MetroDialogButton(
+                                label = dismissLabel,
+                                primary = false,
+                                enabled = dismissEnabled,
+                                onClick = onDismissButton,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (confirmLabel != null && onConfirm != null) {
+                            MetroDialogButton(
+                                label = confirmLabel,
+                                primary = !confirmDestructive,
+                                destructive = confirmDestructive,
+                                enabled = confirmEnabled,
+                                onClick = onConfirm,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Crisp rectangular Metro UI action button used in dialogs. */
+@Composable
+internal fun MetroDialogButton(
+    label: String,
+    primary: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+) {
+    val bgColor = when {
+        destructive -> MaterialTheme.colorScheme.error
+        primary -> ZunePink
+        else -> Color.Transparent
+    }
+    val borderColor = when {
+        destructive -> MaterialTheme.colorScheme.error
+        primary -> ZunePink
+        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.78f else 0.3f)
+    }
+    val textColor = when {
+        destructive || primary -> Color.White
+        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.4f)
+    }
+    Box(
+        modifier = modifier
+            .height(ACTION_HEIGHT)
+            .metroTilt(enabled = enabled, maxAngle = 4f)
+            .clip(RectangleShape)
+            .background(if (enabled) bgColor else bgColor.copy(alpha = 0.4f))
+            .border(1.5.dp, borderColor, RectangleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label.lowercase(Locale.ROOT),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 15.sp,
+                fontWeight = if (primary || destructive) FontWeight.SemiBold else FontWeight.Light,
+            ),
+            color = textColor,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Metro dialog action row shared across alerts. */
 @Composable
 internal fun AlertAction(
     label: String,
@@ -284,14 +423,18 @@ internal fun AlertAction(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val accentBg = when {
+        destructive -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+        emphasised -> ZunePink.copy(alpha = 0.16f)
+        pressed -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
+        else -> Color.Transparent
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(ACTION_HEIGHT)
-            // iOS washes the whole row instead of drawing a ripple inside it.
-            .background(
-                if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
-            )
+            .metroTilt(enabled = enabled, maxAngle = 3f)
+            .background(if (pressed && emphasised) ZunePink.copy(alpha = 0.28f) else accentBg)
             .clickable(
                 enabled = enabled,
                 indication = null,
@@ -301,24 +444,27 @@ internal fun AlertAction(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = label,
+            text = label.lowercase(Locale.ROOT),
             style = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 17.sp,
-                fontWeight = if (emphasised) FontWeight.W600 else FontWeight.W400,
+                fontSize = 16.sp,
+                fontWeight = if (emphasised) FontWeight.SemiBold else FontWeight.Light,
             ),
-            color = (if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                .copy(alpha = if (enabled) 1f else 0.4f),
+            color = when {
+                destructive -> MaterialTheme.colorScheme.error
+                emphasised -> ZunePink
+                else -> MaterialTheme.colorScheme.onSurface
+            }.copy(alpha = if (enabled) 1f else 0.4f),
         )
     }
 }
 
-/** Hairline separator — [HorizontalDivider][androidx.compose.material3.HorizontalDivider]'s 1dp reads as a bar at this scale. */
+/** Hairline separator inside Metro cards. */
 @Composable
 internal fun AlertRule(modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()
             .height(0.5.dp)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+            .background(MaterialTheme.colorScheme.outline),
     )
 }

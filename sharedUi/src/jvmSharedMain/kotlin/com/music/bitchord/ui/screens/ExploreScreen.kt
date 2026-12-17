@@ -15,10 +15,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -28,20 +31,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.RectangleShape
+import com.music.bitchord.ui.theme.metroTilt
+import com.music.bitchord.ui.theme.metroTurnstileEnter
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.MoodGenre
@@ -76,7 +85,8 @@ fun ExploreScreen(
         modifier = modifier,
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val columns = moodColumns(maxWidth)
+            val tileSpacing = 6.dp
+            val unitTileSize = ((maxWidth - PAGE_GUTTER * 2 - tileSpacing * 2) / 3f).coerceAtLeast(80.dp)
             LazyColumn(
                 state = listState,
                 contentPadding = contentPadding,
@@ -85,11 +95,13 @@ fun ExploreScreen(
                 if (showTitle) {
                     item {
                         Text(
-                            text = stringResource(Res.string.explore).uppercase(),
-                            style = MaterialTheme.typography.displayLarge,
+                            text = stringResource(Res.string.explore).lowercase(),
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontSize = 50.sp,
+                                fontWeight = FontWeight.Light,
+                                letterSpacing = (-1.0).sp,
+                            ),
                             color = MaterialTheme.colorScheme.onBackground,
-                            // 14dp under the title, the same gap Library leaves
-                            // above its first card (8dp title + 6dp Replay row).
                             modifier = Modifier.padding(
                                 start = PAGE_GUTTER,
                                 end = PAGE_GUTTER,
@@ -100,18 +112,24 @@ fun ExploreScreen(
                     }
                 }
                 when (state) {
-                    UiState.Loading -> item { ExploreSkeletonRows(columns) }
+                    UiState.Loading -> item { ExploreSkeletonRows(3) }
                     is UiState.Error -> item {
                         MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                     }
                     is UiState.Success -> {
-                        // Moods and genres read as one grid; the server's
-                        // grouping only decides the order.
-                        val rows = state.data.flatMap(MoodGenreSection::items)
+                        val allItems = state.data.flatMap(MoodGenreSection::items)
                             .distinctBy { it.browseId to it.params }
-                            .chunked(columns)
-                        items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
-                            MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                        val blocks = allItems.chunked(10)
+                        items(
+                            items = blocks,
+                            key = { block -> block.first().let { "metro_${it.browseId}|${it.params}" } },
+                        ) { block ->
+                            WindowsPhoneExploreMosaicBlock(
+                                items = block,
+                                unitSize = unitTileSize,
+                                spacing = tileSpacing,
+                                onCategoryClick = onCategoryClick,
+                            )
                         }
                     }
                 }
@@ -121,42 +139,180 @@ fun ExploreScreen(
 }
 
 @Composable
-private fun MoodGenreRow(
-    row: List<MoodGenre>,
-    columns: Int,
+private fun WindowsPhoneExploreMosaicBlock(
+    items: List<MoodGenre>,
+    unitSize: Dp,
+    spacing: Dp,
     onCategoryClick: (MoodGenre) -> Unit,
 ) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(MOOD_SPACING),
+    Column(
         modifier = Modifier
-            .padding(horizontal = PAGE_GUTTER)
-            .padding(bottom = MOOD_SPACING),
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER),
+        verticalArrangement = Arrangement.spacedBy(spacing),
     ) {
-        row.forEach { item ->
-            MoodGenreCard(
-                item = item,
-                onClick = { onCategoryClick(item) },
-                modifier = Modifier.weight(1f),
+        // Top row: [1x1] + [2x1 Wide]
+        if (items.size >= 2) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+            ) {
+                MetroExploreTile(
+                    item = items[0],
+                    onClick = { onCategoryClick(items[0]) },
+                    modifier = Modifier.weight(1f).height(unitSize),
+                )
+                MetroExploreTile(
+                    item = items[1],
+                    onClick = { onCategoryClick(items[1]) },
+                    modifier = Modifier.weight(2f).height(unitSize),
+                )
+            }
+        } else if (items.size == 1) {
+            MetroExploreTile(
+                item = items[0],
+                onClick = { onCategoryClick(items[0]) },
+                modifier = Modifier.fillMaxWidth().height(unitSize),
             )
         }
-        // Short rows keep their cards the size of a full row's.
-        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+
+        // Middle asymmetric block: [1x2 Tall] on left, [2x2] grid of 4 square tiles on right
+        if (items.size >= 7) {
+            val tallHeight = unitSize * 2 + spacing
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+            ) {
+                MetroExploreTile(
+                    item = items[2],
+                    onClick = { onCategoryClick(items[2]) },
+                    modifier = Modifier.weight(1f).height(tallHeight),
+                )
+                Column(
+                    modifier = Modifier.weight(2f),
+                    verticalArrangement = Arrangement.spacedBy(spacing),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing),
+                    ) {
+                        MetroExploreTile(
+                            item = items[3],
+                            onClick = { onCategoryClick(items[3]) },
+                            modifier = Modifier.weight(1f).height(unitSize),
+                        )
+                        MetroExploreTile(
+                            item = items[4],
+                            onClick = { onCategoryClick(items[4]) },
+                            modifier = Modifier.weight(1f).height(unitSize),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing),
+                    ) {
+                        MetroExploreTile(
+                            item = items[5],
+                            onClick = { onCategoryClick(items[5]) },
+                            modifier = Modifier.weight(1f).height(unitSize),
+                        )
+                        MetroExploreTile(
+                            item = items[6],
+                            onClick = { onCategoryClick(items[6]) },
+                            modifier = Modifier.weight(1f).height(unitSize),
+                        )
+                    }
+                }
+            }
+        } else if (items.size > 2) {
+            val rest = items.drop(2).chunked(3)
+            rest.forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                ) {
+                    rowItems.forEach { item ->
+                        MetroExploreTile(
+                            item = item,
+                            onClick = { onCategoryClick(item) },
+                            modifier = Modifier.weight(1f).height(unitSize),
+                        )
+                    }
+                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+
+        // Bottom row: [1x1] + [1x1] + [1x1]
+        if (items.size > 7) {
+            val bottomItems = items.drop(7)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+            ) {
+                bottomItems.forEach { item ->
+                    MetroExploreTile(
+                        item = item,
+                        onClick = { onCategoryClick(item) },
+                        modifier = Modifier.weight(1f).height(unitSize),
+                    )
+                }
+                repeat(3 - bottomItems.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+
+        Spacer(Modifier.height(spacing))
     }
 }
 
 @Composable
-private fun MoodGenreCard(
+private fun MetroExploreTile(
     item: MoodGenre,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    MoodGenreSleeve(
-        item = item,
+    val tileColor = remember(item.stripeColor, item.title) {
+        metroTileColor(item)
+    }
+    Box(
         modifier = modifier
-            .aspectRatio(MOOD_CARD_ASPECT)
-            .clip(MOOD_CARD_SHAPE)
+            .metroTurnstileEnter(index = (item.title.hashCode() and 7), triggerKey = item.browseId ?: item.title)
+            .metroTilt(maxAngle = 5f)
+            .clip(RectangleShape)
+            .background(tileColor)
             .clickable(onClick = onClick),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        item.thumbnailUrl?.let { artwork ->
+            AsyncImage(
+                model = artwork,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(0.22f),
+            )
+        }
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Normal,
+                letterSpacing = (-0.2).sp,
+            ),
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+        )
+    }
+}
+
+private fun metroTileColor(item: MoodGenre): Color {
+    val base = item.stripeColor?.let { Color(it.toInt()) } ?: fallbackMoodColor(item.title)
+    // Rich translucent Windows Phone Metro tile tone
+    return lerp(base, Color.Black, 0.25f).copy(alpha = 0.90f)
 }
 
 /**
@@ -204,7 +360,7 @@ fun MoodGenreSleeve(
             style = titleStyle.copy(
                 shadow = Shadow(Color.Black.copy(alpha = .35f), offset = Offset(0f, 1f), blurRadius = 6f),
             ),
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Light,
             color = Color.White,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -265,7 +421,7 @@ private fun fallbackMoodColor(title: String): Color = when ((title.hashCode() an
 /** Gap between mood cards, in both directions. */
 private val MOOD_SPACING = 12.dp
 
-private val MOOD_CARD_SHAPE = RoundedCornerShape(18.dp)
+private val MOOD_CARD_SHAPE = RectangleShape
 
 /** Width over height; a two-column phone row lands at about 100dp tall. */
 const val MOOD_CARD_ASPECT = 1.72f
@@ -328,7 +484,9 @@ fun MoodGenrePlaylistsScreen(
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                modifier = Modifier
+                    .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
+                    .metroTurnstileEnter(index = 0, triggerKey = title),
             )
         }
         when (state) {
@@ -336,8 +494,10 @@ fun MoodGenrePlaylistsScreen(
             is UiState.Error -> item {
                 MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
             }
-            is UiState.Success -> items(state.data, key = { it.title }) { shelf ->
-                Shelf(shelf = shelf, onItemClick = onItemClick)
+            is UiState.Success -> itemsIndexed(state.data, key = { _, shelf -> shelf.title }) { index, shelf ->
+                Box(Modifier.metroTurnstileEnter(index = (index + 1).coerceAtMost(8), triggerKey = title)) {
+                    Shelf(shelf = shelf, onItemClick = onItemClick)
+                }
             }
         }
     }

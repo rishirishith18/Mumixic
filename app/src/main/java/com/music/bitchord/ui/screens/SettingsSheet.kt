@@ -8,12 +8,19 @@ import android.media.audiofx.AudioEffect
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import com.music.bitchord.ui.components.metroPageTurn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,6 +76,7 @@ import androidx.compose.material.icons.rounded.MotionPhotosOff
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.SmartDisplay
@@ -113,8 +121,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import kotlin.math.abs
+import kotlin.math.floor
+import com.music.bitchord.ui.components.MetroDialog
+import com.music.bitchord.ui.components.MetroDialogButton
+import com.music.bitchord.ui.theme.MetroExpoIn
+import com.music.bitchord.ui.theme.MetroExpoOut
+import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroTilt
+import com.music.bitchord.ui.theme.metroTurnstileEnter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -224,23 +246,25 @@ fun SettingsScreen(
     val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
-    val liquidGlassSupported = isGlassSupported()
+    val showNavBarDock by AppSettings.showNavBarDock.collectAsStateWithLifecycle()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
     val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
     val signatureApiUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
     val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
-    val nowPlayingMode by AppSettings.nowPlayingMode.collectAsStateWithLifecycle()
     val legacyMeshGradient by AppSettings.legacyMeshGradient.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
+    val showSeekTrackLyrics by AppSettings.showSeekTrackLyrics.collectAsStateWithLifecycle()
+    val showUpNextOnNowPlaying by AppSettings.showUpNextOnNowPlaying.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val customBackgroundUri by AppSettings.customBackgroundUri.collectAsStateWithLifecycle()
     val customBackgroundBrightness by AppSettings.customBackgroundBrightness.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    val boldTypography by AppSettings.boldTypography.collectAsStateWithLifecycle()
+    val metroAccentArgb by AppSettings.metroAccentArgb.collectAsStateWithLifecycle()
     var showFontDialog by remember { mutableStateOf(false) }
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -427,68 +451,46 @@ fun SettingsScreen(
         }
     }
 
-    var showAdvancedSettings by rememberSaveable { mutableStateOf(false) }
+    var selectedHubGroup by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
+    val pivotTabs = remember { listOf(SettingsPivot.SYSTEM, SettingsPivot.ALL, SettingsPivot.ADVANCED) }
+    val pagerState = rememberPagerState(initialPage = 0) { pivotTabs.size }
+    val pageScrolls = List(pivotTabs.size) { rememberSaveable(it, saver = ScrollState.Saver) { ScrollState(0) } }
+    val currentAccentName = com.music.bitchord.ui.theme.MetroAccentPalette
+        .firstOrNull { it.argb == metroAccentArgb }?.name ?: "custom"
 
-    LaunchedEffect(showAdvancedSettings) {
+    LaunchedEffect(selectedHubGroup) {
         if (searchQuery.isEmpty()) {
             scrollState.scrollTo(0)
         }
     }
 
-    BackHandler(enabled = showAdvancedSettings) {
-        showAdvancedSettings = false
+    BackHandler(enabled = selectedHubGroup != null) {
+        selectedHubGroup = null
     }
 
     val isSearching = searchQuery.isNotBlank()
-    val showSimple = !showAdvancedSettings || isSearching
-    val showAdvanced = showAdvancedSettings || isSearching
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(scrollState)
-            .padding(contentPadding),
+    @Composable
+    fun RenderSettingsGroups(
+        targetCategory: SettingsCategory,
+        includeAdvanced: Boolean,
+        pageScroll: ScrollState,
     ) {
-        if (showAdvancedSettings && !isSearching) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showAdvancedSettings = false }
-                    .padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
-            ) {
-                IconButton(onClick = { showAdvancedSettings = false }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = stringResource(R.string.advanced_options),
-                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-        } else {
-            Text(
-                text = stringResource(R.string.settings),
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
-            )
-        }
-        SearchField(
-            query = searchQuery,
-            onQueryChange = { searchQuery = it },
-            onSubmit = {},
-            placeholder = stringResource(R.string.settings_search_hint),
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
-        )
-
-        if (showSimple) {
-            SearchableSettingsGroup(search) {
+        val showAccountGroup = isSearching || targetCategory == SettingsCategory.ALL || targetCategory == SettingsCategory.ACCOUNT
+        val showAudioGroup = isSearching || targetCategory == SettingsCategory.ALL || targetCategory == SettingsCategory.AUDIO
+        val showPlaybackGroup = isSearching || targetCategory == SettingsCategory.ALL || targetCategory == SettingsCategory.PLAYBACK
+        val showAppearanceGroup = isSearching || targetCategory == SettingsCategory.ALL || targetCategory == SettingsCategory.APPEARANCE
+        val showDownloadsStorageGroup = isSearching || targetCategory == SettingsCategory.ALL || targetCategory == SettingsCategory.DOWNLOADS_STORAGE
+        val showLibraryGroup = isSearching || targetCategory == SettingsCategory.ALL || targetCategory == SettingsCategory.LIBRARY
+        val showAdvanced = isSearching || includeAdvanced || targetCategory == SettingsCategory.ALL || targetCategory == SettingsCategory.ADVANCED
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(pageScroll)
+                .padding(bottom = contentPadding.calculateBottomPadding() + 16.dp),
+        ) {
+        if (showAccountGroup) {
+            SearchableSettingsGroup(search, header = "account & social") {
                 val accountTitle = stringResource(R.string.account_integrations)
                 row(accountTitle, "scrobbling", "last.fm", "listenbrainz") {
                     SettingsRow(
@@ -512,18 +514,10 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
 
+        if (showAudioGroup) {
             SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
-                val sourceTitle = stringResource(R.string.source)
-                val sourceSubtitle = stringResource(R.string.sources_subtitle)
-                row(sourceTitle, sourceSubtitle, "addon", "lossless") {
-                    SettingsRow(
-                        icon = Icons.Rounded.Extension,
-                        title = sourceTitle,
-                        subtitle = sourceSubtitle,
-                        onClick = onSources,
-                    )
-                }
                 val onWifiTitle = stringResource(R.string.on_wifi)
                 row(onWifiTitle, "wi-fi", "streaming quality") {
                     SettingsRow(
@@ -558,21 +552,19 @@ fun SettingsScreen(
                         ),
                         enabled = dolbyAtmosSupported,
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = dolbyAtmos && dolbyAtmosSupported,
                                 onCheckedChange = AppSettings::setDolbyAtmos,
                                 enabled = dolbyAtmosSupported,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setDolbyAtmos(!dolbyAtmos) },
                     )
                 }
             }
+        }
 
+        if (showDownloadsStorageGroup) {
             SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
                 val downloadQualityTitle = stringResource(R.string.download_quality)
                 row(downloadQualityTitle, "offline", "lossless") {
@@ -594,7 +586,9 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
 
+        if (showPlaybackGroup) {
             SearchableSettingsGroup(search, header = stringResource(R.string.playback)) {
                 val equalizerTitle = stringResource(R.string.equalizer)
                 row(equalizerTitle, "eq", "bass", "treble") {
@@ -605,24 +599,6 @@ fun SettingsScreen(
                         onClick = onEqualizer,
                     )
                 }
-                val nowPlayingStyleTitle = stringResource(R.string.now_playing_style)
-                row(nowPlayingStyleTitle, "player", "artwork", "vinyl", "disc", "cover flow") {
-                    SettingsRow(
-                        icon = Icons.Rounded.GraphicEq,
-                        title = nowPlayingStyleTitle,
-                        subtitle = stringResource(R.string.now_playing_style_subtitle),
-                    )
-                    SegmentedControl(
-                        options = listOf(
-                            stringResource(R.string.now_playing_current),
-                            stringResource(R.string.now_playing_vinyl),
-                            stringResource(R.string.now_playing_cover_flow),
-                        ),
-                        selectedIndex = NowPlayingMode.entries.indexOf(nowPlayingMode),
-                        onSelect = { AppSettings.setNowPlayingMode(NowPlayingMode.entries[it]) },
-                        modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
-                    )
-                }
                 val preferMusicOnlyTitle = stringResource(R.string.prefer_music_only)
                 row(preferMusicOnlyTitle, "video", "audio", "music video") {
                     SettingsRow(
@@ -630,13 +606,9 @@ fun SettingsScreen(
                         title = preferMusicOnlyTitle,
                         subtitle = stringResource(R.string.prefer_music_only_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = preferMusicOnly,
                                 onCheckedChange = AppSettings::setPreferMusicOnly,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
@@ -649,13 +621,9 @@ fun SettingsScreen(
                         title = loudnessTitle,
                         subtitle = stringResource(R.string.loudness_normalization_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = loudnessNormalization,
                                 onCheckedChange = AppSettings::setLoudnessNormalization,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setLoudnessNormalization(!loudnessNormalization) },
@@ -687,13 +655,9 @@ fun SettingsScreen(
                             stringResource(R.string.automix_disabled_subtitle)
                         },
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = smartFade,
                                 onCheckedChange = AppSettings::setSmartFadeEnabled,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setSmartFadeEnabled(!smartFade) },
@@ -706,20 +670,18 @@ fun SettingsScreen(
                         title = headphonePrevTitle,
                         subtitle = stringResource(R.string.headphone_previous_skips_track_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = headphonePreviousSkipsTrack,
                                 onCheckedChange = AppSettings::setHeadphonePreviousSkipsTrack,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setHeadphonePreviousSkipsTrack(!headphonePreviousSkipsTrack) },
                     )
                 }
             }
+        }
 
+        if (showAppearanceGroup) {
             SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
                 val themeTitle = stringResource(R.string.theme)
                 row(themeTitle, "dark mode", "light mode") {
@@ -728,6 +690,21 @@ fun SettingsScreen(
                         options = ThemeMode.entries.map { it.localizedLabel() },
                         selectedIndex = ThemeMode.entries.indexOf(theme),
                         onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                val accentColorTitle = "Accent colour"
+                row(accentColorTitle, "accent", "colour", "color", "theme", "zune", "metro", "tiles") {
+                    val currentAccentName = com.music.bitchord.ui.theme.MetroAccentPalette
+                        .firstOrNull { it.argb == metroAccentArgb }?.name ?: "custom"
+                    SettingsRow(
+                        icon = Icons.Rounded.Gradient,
+                        title = accentColorTitle,
+                        subtitle = currentAccentName,
+                    )
+                    com.music.bitchord.ui.theme.MetroAccentGrid(
+                        selectedArgb = metroAccentArgb,
+                        onSelect = AppSettings::setMetroAccentArgb,
                         modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                     )
                 }
@@ -740,31 +717,34 @@ fun SettingsScreen(
                         onClick = { showFontDialog = true },
                     )
                 }
-                val liquidGlassTitle = stringResource(R.string.liquid_glass)
-                row(liquidGlassTitle, "glass", "blur") {
+                val boldTypographyTitle = "Bold typography"
+                row(boldTypographyTitle, "bold", "font", "weight", "text", "typography") {
                     SettingsRow(
-                        icon = Icons.Rounded.AutoAwesome,
-                        title = liquidGlassTitle,
-                        subtitle = stringResource(
-                            if (liquidGlassSupported) {
-                                R.string.liquid_glass_subtitle
-                            } else {
-                                R.string.liquid_glass_unavailable
-                            },
-                        ),
-                        enabled = liquidGlassSupported,
+                        icon = Icons.Rounded.Draw,
+                        title = boldTypographyTitle,
+                        subtitle = "Use bold font weights across the app",
                         trailing = {
-                            Switch(
-                                checked = liquidGlass,
-                                onCheckedChange = AppSettings::setLiquidGlass,
-                                enabled = liquidGlassSupported,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
+                            com.music.bitchord.ui.components.IosSwitch(
+                                checked = boldTypography,
+                                onCheckedChange = AppSettings::setBoldTypography,
                             )
                         },
-                        onClick = { AppSettings.setLiquidGlass(!liquidGlass) },
+                        onClick = { AppSettings.setBoldTypography(!boldTypography) },
+                    )
+                }
+                val showNavBarDockTitle = "Show navbar dock"
+                row(showNavBarDockTitle, "dock", "navbar", "navigation", "bar") {
+                    SettingsRow(
+                        icon = Icons.Rounded.SmartDisplay,
+                        title = showNavBarDockTitle,
+                        subtitle = "Display the floating bottom navigation bar and miniplayer dock",
+                        trailing = {
+                            com.music.bitchord.ui.components.IosSwitch(
+                                checked = showNavBarDock,
+                                onCheckedChange = AppSettings::setShowNavBarDock,
+                            )
+                        },
+                        onClick = { AppSettings.setShowNavBarDock(!showNavBarDock) },
                     )
                 }
                 val syncedLyricsTitle = stringResource(R.string.synced_lyrics)
@@ -774,16 +754,42 @@ fun SettingsScreen(
                         title = syncedLyricsTitle,
                         subtitle = stringResource(R.string.synced_lyrics_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = syncedLyrics,
                                 onCheckedChange = AppSettings::setSyncedLyrics,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setSyncedLyrics(!syncedLyrics) },
+                    )
+                }
+                val seekTrackLyricsTitle = "Lyrics on seek bar"
+                row(seekTrackLyricsTitle, "lyrics", "seek", "track", "scrubber", "now playing") {
+                    SettingsRow(
+                        icon = Icons.AutoMirrored.Rounded.Notes,
+                        title = seekTrackLyricsTitle,
+                        subtitle = "Show current lyric preview above the progress bar",
+                        trailing = {
+                            com.music.bitchord.ui.components.IosSwitch(
+                                checked = showSeekTrackLyrics,
+                                onCheckedChange = AppSettings::setShowSeekTrackLyrics,
+                            )
+                        },
+                        onClick = { AppSettings.setShowSeekTrackLyrics(!showSeekTrackLyrics) },
+                    )
+                }
+                val showUpNextTitle = "Show Up Next on Now Playing"
+                row(showUpNextTitle, "up next", "queue", "now playing", "banner", "player") {
+                    SettingsRow(
+                        icon = Icons.Rounded.PlaylistPlay,
+                        title = showUpNextTitle,
+                        subtitle = "Show the next track strip below the seek bar",
+                        trailing = {
+                            com.music.bitchord.ui.components.IosSwitch(
+                                checked = showUpNextOnNowPlaying,
+                                onCheckedChange = AppSettings::setShowUpNextOnNowPlaying,
+                            )
+                        },
+                        onClick = { AppSettings.setShowUpNextOnNowPlaying(!showUpNextOnNowPlaying) },
                     )
                 }
                 val customBackgroundTitle = stringResource(R.string.custom_background)
@@ -833,10 +839,12 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
 
-            SearchableSettingsGroup(search, header = stringResource(R.string.local_music)) {
+        if (showLibraryGroup) {
+            SearchableSettingsGroup(search, header = "library & system") {
                 val localMusicFolderTitle = stringResource(R.string.local_music_folder)
-                row(localMusicFolderTitle, "folder", "offline", "files") {
+                row(localMusicFolderTitle, "folder", "offline", "files", "local music") {
                     SettingsRow(
                         icon = Icons.Rounded.Folder,
                         title = localMusicFolderTitle,
@@ -845,11 +853,8 @@ fun SettingsScreen(
                         onClick = { localMusicFolderPicker.launch(null) },
                     )
                 }
-            }
-
-            SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
                 val appLanguageTitle = stringResource(R.string.app_language)
-                row(appLanguageTitle, "locale", "translate") {
+                row(appLanguageTitle, "locale", "translate", "language") {
                     val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
                         ?: Locale.getDefault().toLanguageTag()
                     SettingsRow(
@@ -859,9 +864,6 @@ fun SettingsScreen(
                         onClick = onAppLanguage,
                     )
                 }
-            }
-
-            SearchableSettingsGroup(search, header = "Updates") {
                 val checkUpdateTitle = "Check for updates"
                 row(checkUpdateTitle, "update", "ota", "version", "github", "download") {
                     SettingsRow(
@@ -873,24 +875,9 @@ fun SettingsScreen(
                     )
                 }
             }
-
-            if (!isSearching) {
-                SearchableSettingsGroup(search) {
-                    val advancedTitle = stringResource(R.string.advanced_options)
-                    row(advancedTitle, "advanced", "experimental", "pcm", "dac", "nerd", "cache", "performance", "gestures") {
-                        SettingsRow(
-                            icon = Icons.Rounded.Tune,
-                            title = advancedTitle,
-                            subtitle = "Audio engine, storage, performance, gestures & experimental options",
-                            trailing = { Chevron() },
-                            onClick = { showAdvancedSettings = true },
-                        )
-                    }
-                }
-            }
         }
 
-        if (showAdvanced) {
+        if (showAdvanced || showAudioGroup) {
             SearchableSettingsGroup(search, header = "Audio engine & output") {
                 val outputPrecisionTitle = stringResource(R.string.output_precision)
                 row(outputPrecisionTitle, "pcm", "bit depth", "sample rate", "dac") {
@@ -952,13 +939,9 @@ fun SettingsScreen(
                             stringResource(R.string.skip_silence_subtitle)
                         },
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = skipSilence,
                                 onCheckedChange = AppSettings::setSkipSilence,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setSkipSilence(!skipSilence) },
@@ -975,20 +958,18 @@ fun SettingsScreen(
                             stringResource(R.string.spatial_audio_subtitle)
                         },
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = spatialAudio,
                                 onCheckedChange = AppSettings::setSpatialAudio,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
                     )
                 }
             }
+        }
 
+        if (showAdvanced || showAppearanceGroup) {
             SearchableSettingsGroup(search, header = "Interface & animations") {
                 val reduceAnimationTitle = stringResource(R.string.reduce_animation)
                 row(reduceAnimationTitle, "motion") {
@@ -997,13 +978,9 @@ fun SettingsScreen(
                         title = reduceAnimationTitle,
                         subtitle = stringResource(R.string.reduce_animation_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = reduceAnimation,
                                 onCheckedChange = AppSettings::setReduceAnimation,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setReduceAnimation(!reduceAnimation) },
@@ -1016,13 +993,9 @@ fun SettingsScreen(
                         title = reduceDynamicBlurTitle,
                         subtitle = stringResource(R.string.reduce_dynamic_blur_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = reduceDynamicBlur,
                                 onCheckedChange = AppSettings::setReduceDynamicBlur,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setReduceDynamicBlur(!reduceDynamicBlur) },
@@ -1036,13 +1009,9 @@ fun SettingsScreen(
                             title = fullScreenCoverArtTitle,
                             subtitle = stringResource(R.string.full_screen_cover_art_subtitle),
                             trailing = {
-                                Switch(
+                                com.music.bitchord.ui.components.IosSwitch(
                                     checked = fullBleedArtwork,
                                     onCheckedChange = AppSettings::setFullBleedArtwork,
-                                    colors = SwitchDefaults.colors(
-                                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                        checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                    ),
                                 )
                             },
                             onClick = { AppSettings.setFullBleedArtwork(!fullBleedArtwork) },
@@ -1056,13 +1025,9 @@ fun SettingsScreen(
                         title = legacyMeshGradientTitle,
                         subtitle = stringResource(R.string.legacy_mesh_gradient_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = legacyMeshGradient,
                                 onCheckedChange = AppSettings::setLegacyMeshGradient,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setLegacyMeshGradient(!legacyMeshGradient) },
@@ -1075,13 +1040,9 @@ fun SettingsScreen(
                         title = animatedCoverArtTitle,
                         subtitle = stringResource(R.string.animated_cover_art_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = animatedCanvas,
                                 onCheckedChange = AppSettings::setAnimatedCanvas,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setAnimatedCanvas(!animatedCanvas) },
@@ -1117,49 +1078,6 @@ fun SettingsScreen(
                         }
                     }
                 }
-                val artistSignaturesTitle = stringResource(R.string.artist_signatures)
-                row(artistSignaturesTitle, "signature", "artist", "logo") {
-                    SettingsRow(
-                        icon = Icons.Rounded.Draw,
-                        title = artistSignaturesTitle,
-                        subtitle = stringResource(R.string.artist_signatures_subtitle),
-                        trailing = {
-                            Switch(
-                                checked = signatureApiEnabled,
-                                onCheckedChange = AppSettings::setSignatureApiEnabled,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
-                            )
-                        },
-                        onClick = { AppSettings.setSignatureApiEnabled(!signatureApiEnabled) },
-                    )
-                }
-                if (signatureApiEnabled) {
-                    val signatureUrlTitle = stringResource(R.string.artist_signatures_url)
-                    row(signatureUrlTitle, "signature", "api", "url", divided = false) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(onClick = onEditSignatureApi)
-                                .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = signatureApiUrl.ifBlank {
-                                    stringResource(R.string.artist_signatures_unconfigured)
-                                },
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Chevron()
-                        }
-                    }
-                }
                 val lyricsBlurTitle = stringResource(R.string.blur_unfocused_lyrics)
                 row(lyricsBlurTitle, "lyrics", "blur") {
                     SettingsRow(
@@ -1167,13 +1085,9 @@ fun SettingsScreen(
                         title = lyricsBlurTitle,
                         subtitle = stringResource(R.string.blur_unfocused_lyrics_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = lyricsBlur,
                                 onCheckedChange = AppSettings::setLyricsBlur,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setLyricsBlur(!lyricsBlur) },
@@ -1210,7 +1124,9 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
 
+        if (showAdvanced) {
             SearchableSettingsGroup(search, header = stringResource(R.string.performance)) {
                 val highPerformanceModeTitle = stringResource(R.string.high_performance_mode)
                 row(highPerformanceModeTitle, "frame rate", "refresh rate", "hz", "battery", "smooth") {
@@ -1223,7 +1139,7 @@ fun SettingsScreen(
                             stringResource(R.string.high_performance_subtitle)
                         },
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = highPerformanceMode,
                                 onCheckedChange = { enabled ->
                                     if (enabled) {
@@ -1232,10 +1148,6 @@ fun SettingsScreen(
                                         AppSettings.setHighPerformanceMode(false)
                                     }
                                 },
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = {
@@ -1269,7 +1181,9 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
 
+        if (showAdvanced || showPlaybackGroup) {
             SearchableSettingsGroup(search, header = stringResource(R.string.miscellaneous)) {
                 val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
                 row(playNextOnSwipeTitle, "swipe", "queue") {
@@ -1282,13 +1196,9 @@ fun SettingsScreen(
                             stringResource(R.string.swipe_adds_to_queue)
                         },
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = swipeToPlayNext,
                                 onCheckedChange = AppSettings::setSwipeToPlayNext,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setSwipeToPlayNext(!swipeToPlayNext) },
@@ -1301,13 +1211,9 @@ fun SettingsScreen(
                         title = dontRepeatSongsTitle,
                         subtitle = stringResource(R.string.dont_repeat_songs_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = dontRepeatSuggestions,
                                 onCheckedChange = AppSettings::setDontRepeatSuggestions,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
@@ -1320,13 +1226,9 @@ fun SettingsScreen(
                         title = stopMusicOnCloseTitle,
                         subtitle = stringResource(R.string.stop_music_on_close_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = stopOnTaskRemoved,
                                 onCheckedChange = AppSettings::setStopOnTaskRemoved,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setStopOnTaskRemoved(!stopOnTaskRemoved) },
@@ -1339,13 +1241,9 @@ fun SettingsScreen(
                         title = hideVolumeBarTitle,
                         subtitle = stringResource(R.string.hide_volume_bar_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = hideVolumeBar,
                                 onCheckedChange = AppSettings::setHideVolumeBar,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setHideVolumeBar(!hideVolumeBar) },
@@ -1358,13 +1256,9 @@ fun SettingsScreen(
                         title = hideStatusBarTitle,
                         subtitle = stringResource(R.string.hide_status_bar_in_player_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = hideStatusBarInPlayer,
                                 onCheckedChange = AppSettings::setHideStatusBarInPlayer,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setHideStatusBarInPlayer(!hideStatusBarInPlayer) },
@@ -1377,13 +1271,9 @@ fun SettingsScreen(
                         title = showQueueHistoryTitle,
                         subtitle = stringResource(R.string.show_queue_history_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = showQueueHistory,
                                 onCheckedChange = AppSettings::setShowQueueHistory,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setShowQueueHistory(!showQueueHistory) },
@@ -1396,13 +1286,9 @@ fun SettingsScreen(
                         title = hideSongStatusTitle,
                         subtitle = stringResource(R.string.hide_song_status_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = hideSongStatus,
                                 onCheckedChange = AppSettings::setHideSongStatus,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setHideSongStatus(!hideSongStatus) },
@@ -1424,13 +1310,9 @@ fun SettingsScreen(
                         title = filterNonMusicAudioTitle,
                         subtitle = stringResource(R.string.filter_non_music_audio_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = filterNonMusicAudio,
                                 onCheckedChange = AppSettings::setFilterNonMusicAudio,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
@@ -1448,7 +1330,9 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
 
+        if (showAdvanced || showDownloadsStorageGroup) {
             val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
             val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
             val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
@@ -1461,13 +1345,9 @@ fun SettingsScreen(
                         title = showCacheFolderTitle,
                         subtitle = stringResource(R.string.show_cache_folder_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = showCacheFolder,
                                 onCheckedChange = AppSettings::setShowCacheFolder,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setShowCacheFolder(!showCacheFolder) },
@@ -1540,13 +1420,9 @@ fun SettingsScreen(
                             stringResource(R.string.replay_genres_disabled_subtitle)
                         },
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = replayGenres,
                                 onCheckedChange = AppSettings::setReplayGenres,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setReplayGenres(!replayGenres) },
@@ -1571,7 +1447,9 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
 
+        if (showAdvanced || showLibraryGroup) {
             if (remember { WatchInstaller.available(context) }) {
                 SearchableSettingsGroup(search) {
                     row(stringResource(R.string.wear_os_section), "watch", "wear os", "galaxy watch", "pixel watch", "install") {
@@ -1579,7 +1457,9 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
 
+        if (showAdvanced || showPlaybackGroup) {
             SearchableSettingsGroup(search, header = stringResource(R.string.advanced_options)) {
                 val smartAlignmentTitle = stringResource(R.string.smart_version_alignment)
                 row(smartAlignmentTitle, "alignment", "sync", "waveform", "video", "audio", "skit", "intro") {
@@ -1588,35 +1468,12 @@ fun SettingsScreen(
                         title = smartAlignmentTitle,
                         subtitle = stringResource(R.string.smart_version_alignment_subtitle),
                         trailing = {
-                            Switch(
+                            com.music.bitchord.ui.components.IosSwitch(
                                 checked = smartVersionAlignment,
                                 onCheckedChange = AppSettings::setSmartVersionAlignment,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
                             )
                         },
                         onClick = { AppSettings.setSmartVersionAlignment(!smartVersionAlignment) },
-                    )
-                }
-                val showNerdStatsTitle = stringResource(R.string.show_nerd_stats)
-                row(showNerdStatsTitle, "debug", "bitrate", "codec") {
-                    SettingsRow(
-                        icon = Icons.Rounded.BarChart,
-                        title = showNerdStatsTitle,
-                        subtitle = stringResource(R.string.show_nerd_stats_subtitle),
-                        trailing = {
-                            Switch(
-                                checked = nerdStats,
-                                onCheckedChange = AppSettings::setShowNerdStats,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
-                            )
-                        },
-                        onClick = { AppSettings.setShowNerdStats(!nerdStats) },
                     )
                 }
                 val appIconTitle = stringResource(R.string.app_icon)
@@ -1635,7 +1492,7 @@ fun SettingsScreen(
                             Column(
                                 modifier = Modifier
                                     .width(84.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RectangleShape)
                                     .clickable {
                                         selectedIcon = option
                                         AppIcon.apply(context, option)
@@ -1649,7 +1506,7 @@ fun SettingsScreen(
                                     },
                                     modifier = Modifier
                                         .size(68.dp)
-                                        .clip(RoundedCornerShape(22.dp)),
+                                        .clip(RectangleShape),
                                 )
                                 Text(
                                     text = stringResource(option.labelRes),
@@ -1667,112 +1524,286 @@ fun SettingsScreen(
                 }
             }
         }
-
-        // Read after every group above has had its turn at the query, which is
-        // what makes this an accurate "nothing here" rather than a guess.
-        if (!search.anyMatch) {
-            MessageState(stringResource(R.string.settings_search_empty, searchQuery))
         }
+    }
 
-        // The version line is the page's colophon, not a setting: it belongs to
-        // the whole list, so it goes when the list is narrowed to a few rows.
-        if (searchQuery.isBlank()) {
-            TextButton(
-                onClick = { onCheckForUpdates?.invoke() },
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding()),
+    ) {
+        if (selectedHubGroup != null && !isSearching) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 16.dp, bottom = 4.dp),
+                    .clickable { selectedHubGroup = null }
+                    .padding(start = 10.dp, end = 20.dp, top = 4.dp, bottom = 6.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Download,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "Check for updates (v$version)",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                IconButton(onClick = { selectedHubGroup = null }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                Column {
+                    Text(
+                        text = stringResource(R.string.settings).uppercase(Locale.ROOT),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.sp,
+                        ),
+                        color = ZunePink,
+                    )
+                    Text(
+                        text = selectedHubGroup!!.label,
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.Light,
+                            letterSpacing = (-0.8).sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+            }
+        } else {
+            Text(
+                text = stringResource(R.string.settings).uppercase(Locale.ROOT),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.1.sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.88f),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 0.dp),
+            )
+            if (!isSearching) {
+                SettingsSlidingPivotHeader(
+                    tabs = pivotTabs,
+                    scrollPosition = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                    onSelectTab = { idx ->
+                        selectedHubGroup = null
+                        scrobbleScope.launch { pagerState.animateScrollToPage(idx) }
+                    },
                 )
             }
-            Text(
-                text = buildAnnotatedString {
-                    append("mumixic $version  ")
-                    val linkStyles = TextLinkStyles(
-                        style = SpanStyle(
-                            color = MaterialTheme.colorScheme.primary,
-                            textDecoration = TextDecoration.Underline,
-                        ),
-                    )
-                    withLink(LinkAnnotation.Url("https://github.com/rishirishith18/Mumixic", linkStyles)) {
-                        append("GitHub")
+        }
+        SearchField(
+            query = searchQuery,
+            onQueryChange = { searchQuery = it },
+            onSubmit = {},
+            placeholder = stringResource(R.string.settings_search_hint),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+        )
+
+        AnimatedContent(
+            targetState = selectedHubGroup to isSearching,
+            transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+            label = "settingsSubpageTurnstile",
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) { (group, searchingNow) ->
+            Box(metroPageTurn(Modifier.fillMaxSize())) {
+            if (searchingNow) {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        RenderSettingsGroups(
+                            targetCategory = SettingsCategory.ALL,
+                            includeAdvanced = true,
+                            pageScroll = scrollState,
+                        )
                     }
-                    append("  ")
-                    withLink(LinkAnnotation.Url("https://github.com/rishirishith18", linkStyles)) {
-                        append("Developer")
+                    if (!search.anyMatch) {
+                        MessageState(stringResource(R.string.settings_search_empty, searchQuery))
                     }
-                    append("\n~YouTube Music & Listen Together Backend")
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 8.dp),
-            )
+                }
+            } else if (group != null) {
+                RenderSettingsGroups(
+                    targetCategory = group,
+                    includeAdvanced = group == SettingsCategory.ADVANCED,
+                    pageScroll = scrollState,
+                )
+            } else {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    when (pivotTabs[page]) {
+                        SettingsPivot.SYSTEM -> {
+                            val hubEntries = listOf(
+                                Triple(
+                                    SettingsCategory.ACCOUNT,
+                                    Icons.Rounded.Person,
+                                    (account?.email?.takeIf { it.isNotBlank() }
+                                        ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in)) +
+                                        " · scrobbling & party",
+                                ),
+                                Triple(
+                                    SettingsCategory.AUDIO,
+                                    Icons.Rounded.GraphicEq,
+                                    "${wifiQuality.localizedLabel().lowercase(Locale.ROOT)} wi-fi · ${
+                                        if (dolbyAtmos && dolbyAtmosSupported) "dolby atmos" else AudioOutputStatus.encodingLabel(outputStatus).lowercase(Locale.ROOT)
+                                    }",
+                                ),
+                                Triple(
+                                    SettingsCategory.PLAYBACK,
+                                    Icons.Rounded.PlayArrow,
+                                    "${if (crossfade > 0) "crossfade ${crossfade}s" else if (smartFade) "automix" else "standard"} · ${
+                                        if (syncedLyrics) "synced lyrics" else "lyrics off"
+                                    }",
+                                ),
+                                Triple(
+                                    SettingsCategory.APPEARANCE,
+                                    Icons.Rounded.Brightness4,
+                                    "${theme.localizedLabel().lowercase(Locale.ROOT)} · $currentAccentName · ${appFont.label.lowercase(Locale.ROOT)}",
+                                ),
+                                Triple(
+                                    SettingsCategory.DOWNLOADS_STORAGE,
+                                    Icons.Rounded.Download,
+                                    "${downloadQuality.localizedLabel().lowercase(Locale.ROOT)} · cache ${
+                                        if (cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES) "unlimited" else formatCacheSize((cacheLimitBytes / (1024 * 1024)).toInt())
+                                    }",
+                                ),
+                                Triple(
+                                    SettingsCategory.LIBRARY,
+                                    Icons.Rounded.Folder,
+                                    (LocalMediaRepository.selectedFolderLabel(localMusicFolderUri)
+                                        ?: stringResource(R.string.all_audio_folders)).lowercase(Locale.ROOT) +
+                                        " · sources & updates",
+                                ),
+                                Triple(
+                                    SettingsCategory.ADVANCED,
+                                    Icons.Rounded.Tune,
+                                    if (highPerformanceMode) "high performance · ${selectedPerformanceRefreshRate}Hz" else "output precision, gestures & data",
+                                ),
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(pageScrolls[0])
+                                    .padding(top = 4.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp),
+                            ) {
+                                hubEntries.forEachIndexed { index, (cat, icon, summary) ->
+                                    MetroHubGroupRow(
+                                        icon = icon,
+                                        title = cat.label,
+                                        subtitle = summary,
+                                        index = index,
+                                        triggerKey = "hub_${pagerState.settledPage}_${selectedHubGroup == null}",
+                                        onClick = { selectedHubGroup = cat },
+                                    )
+                                }
+                                TextButton(
+                                    onClick = { onCheckForUpdates?.invoke() },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 12.dp, bottom = 4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Download,
+                                        contentDescription = null,
+                                        tint = ZunePink,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "check for updates (v$version)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = ZunePink,
+                                    )
+                                }
+                                Text(
+                                    text = buildAnnotatedString {
+                                        append("mumixic $version  ")
+                                        val linkStyles = TextLinkStyles(
+                                            style = SpanStyle(
+                                                color = ZunePink,
+                                                textDecoration = TextDecoration.Underline,
+                                            ),
+                                        )
+                                        withLink(LinkAnnotation.Url("https://github.com/rishirishith18/Mumixic", linkStyles)) {
+                                            append("GitHub")
+                                        }
+                                        append("  ")
+                                        withLink(LinkAnnotation.Url("https://github.com/rishirishith18", linkStyles)) {
+                                            append("Developer")
+                                        }
+                                        append("\n~YouTube Music & Listen Together Backend")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 6.dp, bottom = 8.dp),
+                                )
+                            }
+                        }
+                        SettingsPivot.ALL -> RenderSettingsGroups(
+                            targetCategory = SettingsCategory.ALL,
+                            includeAdvanced = true,
+                            pageScroll = pageScrolls[1],
+                        )
+                        SettingsPivot.ADVANCED -> RenderSettingsGroups(
+                            targetCategory = SettingsCategory.ADVANCED,
+                            includeAdvanced = true,
+                            pageScroll = pageScrolls[2],
+                        )
+                    }
+                }
+            }
+            }
         }
     }
 
     if (showFontDialog) {
-        AlertDialog(
+        MetroDialog(
             onDismissRequest = { showFontDialog = false },
-            title = { Text("Choose App Font") },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    AppFont.entries.forEach { fontOption ->
-                        val selected = fontOption == appFont
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable {
-                                    AppSettings.setAppFont(fontOption)
-                                    showFontDialog = false
-                                }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = fontOption.label,
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontFamily = appFontFamily(fontOption),
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                ),
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            )
-                            if (selected) {
-                                Icon(
-                                    Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp),
-                                )
+            eyebrow = "appearance",
+            title = "choose app font",
+            dismissLabel = stringResource(R.string.close),
+            onDismissButton = { showFontDialog = false },
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                AppFont.entries.forEach { fontOption ->
+                    val selected = fontOption == appFont
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .metroTilt(maxAngle = 3f)
+                            .clip(RectangleShape)
+                            .background(if (selected) ZunePink.copy(alpha = 0.16f) else Color.Transparent)
+                            .clickable {
+                                AppSettings.setAppFont(fontOption)
+                                showFontDialog = false
                             }
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = fontOption.label.lowercase(Locale.ROOT),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = appFontFamily(fontOption),
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Light,
+                            ),
+                            color = if (selected) ZunePink else MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (selected) {
+                            Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = ZunePink,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showFontDialog = false }) {
-                    Text(stringResource(R.string.close))
-                }
-            },
-        )
+            }
+        }
     }
 
     picking?.let { target ->
@@ -1837,134 +1868,124 @@ fun SettingsScreen(
 
     // Everything in the Cached songs folder goes with it, so say so first.
     if (confirmClearSongCache) {
-        AlertDialog(
+        MetroDialog(
             onDismissRequest = { confirmClearSongCache = false },
-            title = { Text(stringResource(R.string.clear_song_cache_title)) },
-            text = { Text(stringResource(R.string.clear_song_cache_warning)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmClearSongCache = false
-                    AudioCache.clear {
-                        Toast.makeText(context, context.getString(R.string.song_cache_cleared), Toast.LENGTH_SHORT).show()
-                    }
-                }) {
-                    Text(stringResource(R.string.clear))
+            eyebrow = "storage",
+            title = stringResource(R.string.clear_song_cache_title),
+            confirmLabel = stringResource(R.string.clear),
+            confirmDestructive = true,
+            onConfirm = {
+                confirmClearSongCache = false
+                AudioCache.clear {
+                    Toast.makeText(context, context.getString(R.string.song_cache_cleared), Toast.LENGTH_SHORT).show()
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { confirmClearSongCache = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
+            dismissLabel = stringResource(R.string.cancel),
+            onDismissButton = { confirmClearSongCache = false },
+        ) {
+            Text(
+                text = stringResource(R.string.clear_song_cache_warning),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            )
+        }
     }
 
     // Asked before the picker opens rather than after a file is chosen: the
     // thing being confirmed is that this device's own history is about to be
     // thrown away, and that is true whichever file gets picked.
     if (confirmImport) {
-        AlertDialog(
+        MetroDialog(
             onDismissRequest = { confirmImport = false },
-            title = { Text(stringResource(R.string.import_backup_title)) },
-            text = {
-                Text(stringResource(R.string.import_backup_warning))
+            eyebrow = "your data",
+            title = stringResource(R.string.import_backup_title),
+            confirmLabel = stringResource(R.string.choose_file),
+            onConfirm = {
+                confirmImport = false
+                importPicker.launch(arrayOf("application/json", "text/plain", "*/*"))
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmImport = false
-                    importPicker.launch(arrayOf("application/json", "text/plain", "*/*"))
-                }) {
-                    Text(stringResource(R.string.choose_file))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmImport = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
+            dismissLabel = stringResource(R.string.cancel),
+            onDismissButton = { confirmImport = false },
+        ) {
+            Text(
+                text = stringResource(R.string.import_backup_warning),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            )
+        }
     }
 
     if (showPerformanceWarning) {
-        AlertDialog(
+        MetroDialog(
             onDismissRequest = { showPerformanceWarning = false },
-            title = { Text(stringResource(R.string.high_performance_before_enabling)) },
-            text = { Text(stringResource(R.string.high_performance_battery_warning)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showPerformanceWarning = false
-                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                            data = Uri.fromParts("package", context.packageName, null)
-                        }
-                        val settingsIntent = intent.takeIf {
-                            it.resolveActivity(context.packageManager) != null
-                        } ?: Intent(Settings.ACTION_SETTINGS)
-                        batterySettingsLauncher.launch(settingsIntent)
-                    },
-                ) {
-                    Text(stringResource(R.string.open_battery_settings))
+            eyebrow = "performance",
+            title = stringResource(R.string.high_performance_before_enabling),
+            confirmLabel = stringResource(R.string.open_battery_settings),
+            onConfirm = {
+                showPerformanceWarning = false
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", context.packageName, null)
                 }
+                val settingsIntent = intent.takeIf {
+                    it.resolveActivity(context.packageManager) != null
+                } ?: Intent(Settings.ACTION_SETTINGS)
+                batterySettingsLauncher.launch(settingsIntent)
             },
-            dismissButton = {
-                TextButton(onClick = { showPerformanceWarning = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
+            dismissLabel = stringResource(R.string.cancel),
+            onDismissButton = { showPerformanceWarning = false },
+        ) {
+            Text(
+                text = stringResource(R.string.high_performance_battery_warning),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            )
+        }
     }
 
     if (showPerformanceConfirmation) {
-        AlertDialog(
+        MetroDialog(
             onDismissRequest = { showPerformanceConfirmation = false },
-            title = { Text(stringResource(R.string.enable_high_performance_title)) },
-            text = { Text(stringResource(R.string.enable_high_performance_confirmation)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showPerformanceConfirmation = false
-                        AppSettings.setHighPerformanceMode(true)
-                    },
-                ) {
-                    Text(stringResource(R.string.enable))
-                }
+            eyebrow = "performance",
+            title = stringResource(R.string.enable_high_performance_title),
+            confirmLabel = stringResource(R.string.enable),
+            onConfirm = {
+                showPerformanceConfirmation = false
+                AppSettings.setHighPerformanceMode(true)
             },
-            dismissButton = {
-                TextButton(onClick = { showPerformanceConfirmation = false }) {
-                    Text(stringResource(R.string.not_yet))
-                }
-            },
-        )
+            dismissLabel = stringResource(R.string.not_yet),
+            onDismissButton = { showPerformanceConfirmation = false },
+        ) {
+            Text(
+                text = stringResource(R.string.enable_high_performance_confirmation),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            )
+        }
     }
 
     if (showListenBrainzTokenDialog) {
         var tokenInput by remember { mutableStateOf(listenBrainzToken) }
-        AlertDialog(
+        MetroDialog(
             onDismissRequest = { showListenBrainzTokenDialog = false },
-            title = { Text(stringResource(R.string.listenbrainz_token)) },
-            text = {
-                OutlinedTextField(
-                    value = tokenInput,
-                    onValueChange = { tokenInput = it },
-                    label = { Text(stringResource(R.string.api_token)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            eyebrow = "scrobbling",
+            title = stringResource(R.string.listenbrainz_token),
+            confirmLabel = stringResource(R.string.save),
+            onConfirm = {
+                AppSettings.setListenBrainzToken(tokenInput.trim())
+                showListenBrainzTokenDialog = false
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    AppSettings.setListenBrainzToken(tokenInput.trim())
-                    showListenBrainzTokenDialog = false
-                }) {
-                    Text(stringResource(R.string.save))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showListenBrainzTokenDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
+            dismissLabel = stringResource(R.string.cancel),
+            onDismissButton = { showListenBrainzTokenDialog = false },
+        ) {
+            OutlinedTextField(
+                value = tokenInput,
+                onValueChange = { tokenInput = it },
+                label = { Text(stringResource(R.string.api_token)) },
+                singleLine = true,
+                shape = RectangleShape,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 
     if (showLastfmLoginDialog) {
@@ -1972,76 +1993,71 @@ fun SettingsScreen(
         var passwordInput by remember { mutableStateOf("") }
         var lastfmError by remember { mutableStateOf<String?>(null) }
         var lastfmLoading by remember { mutableStateOf(false) }
-        AlertDialog(
+        MetroDialog(
             onDismissRequest = { if (!lastfmLoading) showLastfmLoginDialog = false },
-            title = { Text(stringResource(R.string.lastfm_login)) },
-            text = {
-                Column {
-                    if (lastfmError != null) {
-                        Text(
-                            text = lastfmError!!,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(bottom = 8.dp),
+            eyebrow = "scrobbling",
+            title = stringResource(R.string.lastfm_login),
+            confirmLabel = stringResource(if (lastfmLoading) R.string.signing_in else R.string.sign_in),
+            confirmEnabled = !lastfmLoading && usernameInput.isNotBlank() && passwordInput.isNotBlank(),
+            onConfirm = {
+                lastfmLoading = true
+                lastfmError = null
+                scrobbleScope.launch {
+                    try {
+                        // Use the credentials supplied for this build.
+                        LastFM.initialize(
+                            apiKey = AppSettings.lastfmApiKey.value,
+                            secret = AppSettings.lastfmSecret.value,
                         )
-                    }
-                    OutlinedTextField(
-                        value = usernameInput,
-                        onValueChange = { usernameInput = it },
-                        label = { Text(stringResource(R.string.username)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = passwordInput,
-                        onValueChange = { passwordInput = it },
-                        label = { Text(stringResource(R.string.password)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        lastfmLoading = true
-                        lastfmError = null
-                        scrobbleScope.launch {
-                            try {
-                                // Use the credentials supplied for this build.
-                                LastFM.initialize(
-                                    apiKey = AppSettings.lastfmApiKey.value,
-                                    secret = AppSettings.lastfmSecret.value,
-                                )
-                                LastFM.getMobileSession(usernameInput.trim(), passwordInput)
-                                    .onSuccess { auth ->
-                                        AppSettings.setLastfmSessionKey(auth.session.key)
-                                        AppSettings.setLastfmUsername(auth.session.name)
-                                        AppSettings.setLastfmEnabled(true)
-                                        showLastfmLoginDialog = false
-                                    }
-                                    .onFailure { e ->
-                                        lastfmError = e.message ?: context.getString(R.string.login_failed)
-                                    }
-                            } catch (e: Exception) {
-                                lastfmError = e.message ?: context.getString(R.string.login_failed)
-                            } finally {
-                                lastfmLoading = false
+                        LastFM.getMobileSession(usernameInput.trim(), passwordInput)
+                            .onSuccess { auth ->
+                                AppSettings.setLastfmSessionKey(auth.session.key)
+                                AppSettings.setLastfmUsername(auth.session.name)
+                                AppSettings.setLastfmEnabled(true)
+                                showLastfmLoginDialog = false
                             }
-                        }
-                    },
-                    enabled = !lastfmLoading && usernameInput.isNotBlank() && passwordInput.isNotBlank(),
-                ) {
-                    Text(stringResource(if (lastfmLoading) R.string.signing_in else R.string.sign_in))
+                            .onFailure { e ->
+                                lastfmError = e.message ?: context.getString(R.string.login_failed)
+                            }
+                    } catch (e: Exception) {
+                        lastfmError = e.message ?: context.getString(R.string.login_failed)
+                    } finally {
+                        lastfmLoading = false
+                    }
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showLastfmLoginDialog = false }, enabled = !lastfmLoading) {
-                    Text(stringResource(R.string.cancel))
+            dismissLabel = stringResource(R.string.cancel),
+            dismissEnabled = !lastfmLoading,
+            onDismissButton = { showLastfmLoginDialog = false },
+        ) {
+            Column {
+                if (lastfmError != null) {
+                    Text(
+                        text = lastfmError!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
                 }
-            },
-        )
+                OutlinedTextField(
+                    value = usernameInput,
+                    onValueChange = { usernameInput = it },
+                    label = { Text(stringResource(R.string.username)) },
+                    singleLine = true,
+                    shape = RectangleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = passwordInput,
+                    onValueChange = { passwordInput = it },
+                    label = { Text(stringResource(R.string.password)) },
+                    singleLine = true,
+                    shape = RectangleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 
 }
@@ -2456,7 +2472,7 @@ private fun DownloadQualitySheet(
 
 // ---- Building blocks --------------------------------------------------------
 
-internal val GroupShape = RoundedCornerShape(14.dp)
+internal val GroupShape = RectangleShape
 internal val GROUP_INSET = 16.dp
 internal val ROW_INSET = 16.dp
 internal val ICON_SIZE = 22.dp
@@ -2566,26 +2582,39 @@ internal fun SettingsGroup(
     content: @Composable () -> Unit,
 ) {
     if (header != null) {
-        Text(
-            text = header.uppercase(Locale.ROOT),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
+                start = GROUP_INSET,
                 end = GROUP_INSET,
-                top = 26.dp,
+                top = 24.dp,
                 bottom = 8.dp,
             ),
-        )
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(16.dp)
+                    .background(ZunePink),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = header.lowercase(Locale.ROOT),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = (-0.5).sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
     } else {
         Spacer(Modifier.height(topSpacing))
     }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = GROUP_INSET)
-            .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .padding(horizontal = 4.dp),
     ) {
         content()
     }
@@ -2601,6 +2630,143 @@ internal fun SettingsGroup(
             ),
         )
     }
+}
+
+/**
+ * Windows Phone 8 / Metro settings hub row: crisp icon beside ultra-light title + muted subtitle,
+ * animated with staggered Metro Turnstile entrance and interactive 3D tilt.
+ */
+@Composable
+private fun MetroHubGroupRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    index: Int,
+    triggerKey: Any?,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .metroTurnstileEnter(index = index, triggerKey = triggerKey)
+            .metroTilt(maxAngle = 2.5f, pressScale = 0.985f)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = title,
+            tint = ZunePink,
+            modifier = Modifier.size(26.dp),
+        )
+        Spacer(Modifier.width(18.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title.lowercase(Locale.ROOT),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = (-0.5).sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Light,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private enum class SettingsPivot(val label: String) {
+    SYSTEM("system"),
+    ALL("all"),
+    ADVANCED("advanced"),
+}
+
+/** Sliding Windows Phone Pivot header for Settings (`system` · `all` · `advanced`). */
+@Composable
+private fun SettingsSlidingPivotHeader(
+    tabs: List<SettingsPivot>,
+    scrollPosition: () -> Float,
+    onSelectTab: (Int) -> Unit,
+) {
+    val startPadPx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.roundToPx() }
+    val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.roundToPx() }
+    Layout(
+        content = {
+            tabs.forEachIndexed { idx, tab ->
+                Text(
+                    text = tab.label,
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontSize = 46.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = (-1.4).sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .metroTilt(maxAngle = 3f)
+                        .graphicsLayer {
+                            val dist = abs(scrollPosition() - idx).coerceIn(0f, 1f)
+                            alpha = 1f - dist * 0.72f
+                        }
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null,
+                        ) { onSelectTab(idx) }
+                        .padding(bottom = 6.dp),
+                )
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clipToBounds(),
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val xPos = IntArray(placeables.size)
+        var curX = 0
+        for (i in placeables.indices) {
+            xPos[i] = curX
+            curX += placeables[i].width + gapPx
+        }
+        val pos = scrollPosition().coerceIn(0f, (placeables.size - 1).coerceAtLeast(0).toFloat())
+        val base = floor(pos).toInt().coerceIn(0, placeables.lastIndex)
+        val next = (base + 1).coerceIn(0, placeables.lastIndex)
+        val frac = pos - base
+        val activeX = xPos[base] + (xPos[next] - xPos[base]) * frac
+        val offset = (startPadPx - activeX).roundToInt()
+        val height = (placeables.maxOfOrNull { it.height } ?: 52.dp.roundToPx()).coerceAtLeast(48.dp.roundToPx())
+        layout(constraints.maxWidth, height) {
+            for (i in placeables.indices) {
+                val x = offset + xPos[i]
+                if (x + placeables[i].width > -40 && x < constraints.maxWidth + 40) {
+                    placeables[i].placeRelative(x, 0)
+                }
+            }
+        }
+    }
+}
+
+private enum class SettingsCategory(val label: String) {
+    ALL("all"),
+    ACCOUNT("account & social"),
+    AUDIO("audio & quality"),
+    PLAYBACK("playback & player"),
+    APPEARANCE("theme & accent"),
+    DOWNLOADS_STORAGE("downloads & storage"),
+    LIBRARY("library & system"),
+    ADVANCED("advanced options"),
 }
 
 @Composable
@@ -2637,6 +2803,7 @@ internal fun SettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .metroTilt(enabled = onClick != null && enabled, maxAngle = 2f, pressScale = 0.99f)
             .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
             .heightIn(min = 52.dp)
@@ -2745,13 +2912,9 @@ internal fun SettingsSubRow(
                 )
             }
         }
-        Switch(
+        com.music.bitchord.ui.components.IosSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                checkedBorderColor = MaterialTheme.colorScheme.primary,
-            ),
         )
     }
 }
@@ -2762,10 +2925,10 @@ internal fun Badge(text: String) {
     Text(
         text = text.uppercase(Locale.ROOT),
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.primary,
+        color = ZunePink,
         modifier = Modifier
-            .clip(RoundedCornerShape(5.dp))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+            .clip(RectangleShape)
+            .background(ZunePink.copy(alpha = 0.16f))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
@@ -2884,20 +3047,17 @@ internal fun SegmentedControl(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.outline)
-            // Enough of a margin for the track to read as a track. At 2dp the
-            // selected pill sat all but flush against the container's own edge,
-            // so the two rounded rectangles merged into one shape and the
-            // control stopped looking like something with a position in it.
-            .padding(4.dp),
+            .clip(RectangleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, RectangleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEachIndexed { index, label ->
             val chosen = index == selectedIndex
             val pill by animateColorAsState(
                 targetValue = if (chosen) {
-                    MaterialTheme.colorScheme.primary
+                    ZunePink
                 } else {
                     Color.Transparent
                 },
@@ -2906,7 +3066,7 @@ internal fun SegmentedControl(
             )
             val labelColor by animateColorAsState(
                 targetValue = if (chosen) {
-                    MaterialTheme.colorScheme.onPrimary
+                    Color.White
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -2916,7 +3076,8 @@ internal fun SegmentedControl(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
+                    .metroTilt(maxAngle = 3.5f)
+                    .clip(RectangleShape)
                     .background(pill)
                     .clickable(enabled = enabled) {
                         if (!chosen) {
@@ -2928,7 +3089,7 @@ internal fun SegmentedControl(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = label,
+                    text = label.lowercase(),
                     style = MaterialTheme.typography.labelMedium,
                     color = labelColor,
                     maxLines = 1,

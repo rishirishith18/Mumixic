@@ -192,12 +192,16 @@ interface PlayerSettingsSource {
     val smartTransitionWindow: StateFlow<TransitionWindow?>
     val spotifyCanvasAutoHide: StateFlow<Boolean>
     val syncedLyrics: StateFlow<Boolean>
+    val showSeekTrackLyrics: StateFlow<Boolean>
+    val showUpNextOnNowPlaying: StateFlow<Boolean>
     val translationLanguage: StateFlow<String>
     val versionAlignmentInProgress: StateFlow<Boolean>
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setNowPlayingMode(value: NowPlayingMode)
     fun setLyricsOffsetMs(value: Int)
+    fun setShowSeekTrackLyrics(value: Boolean)
+    fun setShowUpNextOnNowPlaying(value: Boolean)
 }
 
 /** The player's name for the installed host's settings, read where AppSettings used to be. */

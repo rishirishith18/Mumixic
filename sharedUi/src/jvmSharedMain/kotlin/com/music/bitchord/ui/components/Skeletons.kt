@@ -43,8 +43,8 @@ import androidx.compose.ui.unit.dp
 /** How long one highlight sweep takes to cross a placeholder. */
 private const val SHIMMER_PERIOD_MS = 1400
 
-private val BlockShape = RoundedCornerShape(6.dp)
-private val LineShape = RoundedCornerShape(4.dp)
+private val BlockShape = androidx.compose.ui.graphics.RectangleShape
+private val LineShape = androidx.compose.ui.graphics.RectangleShape
 
 // Ragged widths, so a run of rows reads as text rather than as a barcode.
 private val TitleWidths = listOf(0.68f, 0.46f, 0.58f, 0.74f, 0.52f)

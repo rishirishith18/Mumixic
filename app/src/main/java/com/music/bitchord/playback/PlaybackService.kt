@@ -3,6 +3,7 @@ package com.music.bitchord.playback
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -14,8 +15,10 @@ import android.widget.Toast
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.ViewConfiguration
 import com.music.bitchord.data.TelemetryProvenance
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -1008,9 +1011,12 @@ class PlaybackService : MediaLibraryService() {
                     reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT,
                 reason = reason,
             )
-            // Prune consumed USER_QUEUE entries when playback enters CONTEXT,
-            // keeping the timeline clean and ensuring REPEAT_MODE_ALL loops only CONTEXT items.
-            QueueCoordinator.consumePlayedUserQueue(exoPlayer)
+            // Prune consumed USER_QUEUE entries only when looping CONTEXT under REPEAT_MODE_ALL;
+            // during linear playback, retaining played entries preserves queue history and
+            // lets the listener step back to hear recently queued songs again.
+            if (exoPlayer.repeatMode == Player.REPEAT_MODE_ALL) {
+                QueueCoordinator.consumePlayedUserQueue(exoPlayer)
+            }
 
             // The queue moving on by itself. Nobody pressed anything, but it
             // is still this device deciding what the party plays next, and no
@@ -7115,6 +7121,7 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        mediaButtonHandler.removeCallbacksAndMessages(null)
         WearBridge.attachStreams(null)
         WearBridge.releaseSpeaker()
         // Let go of the receiver's player but leave its session alone: a
@@ -7633,9 +7640,11 @@ class PlaybackService : MediaLibraryService() {
                 castPrevious()
                 return
             }
+            crossfade.onSkipRequested()
             if (AppSettings.headphonePreviousSkipsTrack.value && wrappedPlayer.hasPreviousMediaItem()) {
-                crossfade.onSkipRequested()
                 wrappedPlayer.seekToPreviousMediaItem()
+            } else if (!wrappedPlayer.hasPreviousMediaItem()) {
+                wrappedPlayer.seekTo(0L)
             } else {
                 super.seekToPrevious()
             }
@@ -7783,6 +7792,8 @@ class PlaybackService : MediaLibraryService() {
             }
             if (AppSettings.headphonePreviousSkipsTrack.value && wrappedPlayer.hasPreviousMediaItem()) {
                 wrappedPlayer.seekToPreviousMediaItem()
+            } else if (!wrappedPlayer.hasPreviousMediaItem()) {
+                wrappedPlayer.seekTo(0L)
             } else {
                 wrappedPlayer.seekToPrevious()
             }
@@ -7803,10 +7814,48 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    private val mediaButtonHandler = Handler(Looper.getMainLooper())
+
     /**
      * Handles browsing and content resolution for Android Auto and other MediaBrowser clients.
      */
     private inner class MediaLibraryCallback : MediaLibrarySession.Callback {
+
+        private var headsetTapCount = 0
+        private var headsetTapRunnable: Runnable? = null
+
+        private fun performEarphonePrevious(session: MediaSession) {
+            val active = session.player
+            if (AppSettings.headphonePreviousSkipsTrack.value) {
+                active.seekToPreviousMediaItem()
+            } else {
+                active.seekToPrevious()
+            }
+            if (active.playbackState == Player.STATE_ENDED || active.playbackState == Player.STATE_IDLE) {
+                active.prepare()
+            }
+        }
+
+        private fun performEarphoneNext(session: MediaSession) {
+            val active = session.player
+            if (active.hasNextMediaItem()) {
+                active.seekToNextMediaItem()
+                if (active.playbackState == Player.STATE_ENDED || active.playbackState == Player.STATE_IDLE) {
+                    active.prepare()
+                }
+            }
+        }
+
+        private fun performEarphonePlayPause(session: MediaSession) {
+            val active = session.player
+            if (active.playWhenReady) {
+                active.pause()
+            } else {
+                if (active.playbackState == Player.STATE_ENDED) active.seekTo(0L)
+                if (active.playbackState == Player.STATE_IDLE) active.prepare()
+                active.play()
+            }
+        }
 
         override fun onConnect(
             session: MediaSession,
@@ -7856,16 +7905,43 @@ class PlaybackService : MediaLibraryService() {
                 @Suppress("DEPRECATION")
                 intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
             }
-            if (keyEvent != null && keyEvent.action == KeyEvent.ACTION_DOWN) {
-                if (keyEvent.keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS || keyEvent.keyCode == KeyEvent.KEYCODE_MEDIA_REWIND) {
-                    if (AppSettings.headphonePreviousSkipsTrack.value) {
-                        val active = player ?: session.player
-                        if (active.hasPreviousMediaItem()) {
-                            crossfade?.onSkipRequested()
-                            active.seekToPreviousMediaItem()
-                            return true
+            if (keyEvent != null) {
+                val keyCode = keyEvent.keyCode
+                if (keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS || keyCode == KeyEvent.KEYCODE_MEDIA_REWIND) {
+                    if (keyEvent.action == KeyEvent.ACTION_DOWN && keyEvent.repeatCount == 0) {
+                        performEarphonePrevious(session)
+                    }
+                    // Consume both DOWN and UP so Media3 never double-handles or misroutes ACTION_UP.
+                    return true
+                }
+                val isHeadsetToggle = keyCode == KeyEvent.KEYCODE_HEADSETHOOK ||
+                    keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                val isLeanback = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                if (isHeadsetToggle && !isLeanback && controller.controllerVersion == 0 && keyEvent.repeatCount == 0) {
+                    if (keyEvent.action == KeyEvent.ACTION_DOWN) {
+                        headsetTapCount++
+                        headsetTapRunnable?.let(mediaButtonHandler::removeCallbacks)
+                        if (headsetTapCount >= 3) {
+                            headsetTapCount = 0
+                            headsetTapRunnable = null
+                            performEarphonePrevious(session)
+                        } else {
+                            val windowMs = ViewConfiguration.getDoubleTapTimeout().toLong().coerceIn(320L, 420L)
+                            val runnable = Runnable {
+                                val taps = headsetTapCount
+                                headsetTapCount = 0
+                                headsetTapRunnable = null
+                                when (taps) {
+                                    1 -> performEarphonePlayPause(session)
+                                    2 -> performEarphoneNext(session)
+                                    else -> performEarphonePrevious(session)
+                                }
+                            }
+                            headsetTapRunnable = runnable
+                            mediaButtonHandler.postDelayed(runnable, windowMs)
                         }
                     }
+                    return true
                 }
             }
             return super.onMediaButtonEvent(session, controller, intent)

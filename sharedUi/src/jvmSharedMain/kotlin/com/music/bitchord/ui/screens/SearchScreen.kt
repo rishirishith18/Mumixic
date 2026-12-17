@@ -56,11 +56,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroTilt
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.BrowseItem
@@ -200,13 +207,13 @@ fun SearchScreen(
         }
     }
     Column(modifier = modifier.fillMaxSize()) {
-        // Search field and filter tabs stay fixed at the top, outside the
-        // scrolling list, so they're always reachable rather than scrolling
-        // away with the results or recent searches beneath them.
-        // The FrostedTopBar is visible on this tab (showing "Search"), so we
-        // clear it fully — status bar inset + bar height + breathing gap — so
-        // the search field sits cleanly below the bar instead of overlapping it.
-        Column(modifier = Modifier.padding(top = topPadding)) {
+        // Search field, source switcher, and filter tabs anchored cleanly at the top
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.94f))
+                .padding(top = topPadding),
+        ) {
             if (showField) {
                 SearchField(
                     query = query,
@@ -220,7 +227,7 @@ fun SearchScreen(
                     } else {
                         stringResource(Res.string.search_hint)
                     },
-                    modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp),
+                    modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 4.dp, bottom = 10.dp),
                 )
             }
             if (sourceSwitcher != null) {
@@ -229,15 +236,11 @@ fun SearchScreen(
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
-                    Box(Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp)) {
+                    Box(Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 10.dp)) {
                         sourceSwitcher()
                     }
                 }
             }
-            // The filters only mean something once there is a result set to narrow;
-            // they stay up for an empty or failed search too, or picking a filter
-            // that finds nothing would take away the control needed to leave it.
-            // They are YouTube's categories, so the Library source has none.
             if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
                 SearchFilterTabs(filter = filter, onFilterChange = onFilterChange)
             }
@@ -245,8 +248,11 @@ fun SearchScreen(
 
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+            modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
+            contentPadding = PaddingValues(
+                top = 6.dp,
+                bottom = contentPadding.calculateBottomPadding().coerceAtLeast(8.dp),
+            ),
         ) {
             when {
                 searchingLibrary || searchingAddons -> librarySearchResults(
@@ -287,17 +293,44 @@ fun SearchScreen(
                         )
                     }
                 }
-                results == null -> if (history.isEmpty()) {
-                    item { MessageState(stringResource(Res.string.search_empty)) }
-                } else {
-                    recentSearches(
-                        history = history,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                        onClick = onHistoryClick,
-                        onRemove = onHistoryRemove,
-                        onClear = onHistoryClear,
-                    )
+                results == null -> {
+                    if (history.isNotEmpty()) {
+                        recentSearches(
+                            history = history,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            onClick = onHistoryClick,
+                            onRemove = onHistoryRemove,
+                            onClear = onHistoryClear,
+                        )
+                    } else {
+                        item(key = "search:metro-idle") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = PAGE_GUTTER, vertical = 28.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.search).lowercase(),
+                                    style = MaterialTheme.typography.displaySmall.copy(
+                                        fontWeight = FontWeight.Light,
+                                        fontSize = 32.sp,
+                                        letterSpacing = (-0.8).sp,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = "songs · artists · albums · playlists",
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontWeight = FontWeight.Light,
+                                        letterSpacing = (-0.2).sp,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                )
+                            }
+                        }
+                    }
                 }
                 results is UiState.Loading -> songListSkeleton(circular = filter == SearchFilter.ARTISTS)
                 results is UiState.Error -> item { MessageState(results.message) }
@@ -325,15 +358,19 @@ fun SearchScreen(
                         section.title?.let { title ->
                             item(key = "search-section:$title") {
                                 Text(
-                                    text = title,
+                                    text = title.lowercase(),
                                     modifier = Modifier.padding(
                                         start = PAGE_GUTTER,
                                         end = PAGE_GUTTER,
-                                        top = 16.dp,
-                                        bottom = 6.dp,
+                                        top = 18.dp,
+                                        bottom = 8.dp,
                                     ),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontWeight = FontWeight.Light,
+                                        fontSize = 24.sp,
+                                        letterSpacing = (-0.5).sp,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onBackground,
                                 )
                             }
                         }
@@ -486,8 +523,12 @@ private fun TopResultCard(
             .contextClick(onLongPress),
     ) {
         Text(
-            text = "Top result",
-            style = MaterialTheme.typography.labelLarge,
+            text = "top result",
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontWeight = FontWeight.Light,
+                fontSize = 22.sp,
+                letterSpacing = (-0.5).sp,
+            ),
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(10.dp))
@@ -495,13 +536,17 @@ private fun TopResultCard(
             AsyncImage(
                 model = song.thumbnailUrl?.artworkAt(ROW_ART_PX),
                 contentDescription = null,
-                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)),
+                modifier = Modifier.size(72.dp).clip(RectangleShape),
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = song.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Light,
+                        fontSize = 22.sp,
+                        letterSpacing = (-0.4).sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -509,7 +554,7 @@ private fun TopResultCard(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = song.artist,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Light),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -525,7 +570,9 @@ private fun TopResultCard(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = onPlay,
+                shape = RectangleShape,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.metroTilt(maxAngle = 4f),
             ) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
@@ -533,7 +580,9 @@ private fun TopResultCard(
             }
             OutlinedButton(
                 onClick = onPlaylist,
+                shape = RectangleShape,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.metroTilt(maxAngle = 4f),
             ) {
                 Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
@@ -611,7 +660,11 @@ private fun SuggestionRow(
             // in the field, not a server-provided completion. Naming it makes
             // the otherwise duplicated wording read as intentional.
             text = if (isQueryAction) """${stringResource(Res.string.search)} "$term"""" else term,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Light,
+                fontSize = 17.sp,
+                letterSpacing = (-0.3).sp,
+            ),
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -621,7 +674,8 @@ private fun SuggestionRow(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(CircleShape)
+                    .metroTilt(maxAngle = 5f)
+                    .clip(RectangleShape)
                     .clickable(onClick = onFill),
                 contentAlignment = Alignment.Center,
             ) {
@@ -722,8 +776,8 @@ private fun TypeaheadSongRow(
                 contentDescription = null,
                 modifier = Modifier
                     .size(52.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .thumbnailBorder(RoundedCornerShape(8.dp))
+                    .clip(RectangleShape)
+                    .thumbnailBorder(RectangleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -732,7 +786,11 @@ private fun TypeaheadSongRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = song.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Light,
+                    fontSize = 17.sp,
+                    letterSpacing = (-0.3).sp,
+                ),
                 color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -740,7 +798,9 @@ private fun TypeaheadSongRow(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = listOfNotNull(song.artist).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.Light,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -766,21 +826,29 @@ private fun LazyListScope.recentSearches(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+                .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(Res.string.recent_searches),
-                style = MaterialTheme.typography.headlineMedium,
+                text = stringResource(Res.string.recent_searches).lowercase(),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Light,
+                    fontSize = 26.sp,
+                    letterSpacing = (-0.6).sp,
+                ),
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = stringResource(Res.string.clear),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                text = stringResource(Res.string.clear).lowercase(),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = (-0.2).sp,
+                ),
+                color = ZunePink,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
+                    .metroTilt(maxAngle = 4f)
+                    .clip(RectangleShape)
                     .clickable(onClick = onClear)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
@@ -808,21 +876,29 @@ private fun LazyListScope.recentAddonSearches(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+                .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(Res.string.recent_searches),
-                style = MaterialTheme.typography.headlineMedium,
+                text = stringResource(Res.string.recent_searches).lowercase(),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Light,
+                    fontSize = 26.sp,
+                    letterSpacing = (-0.6).sp,
+                ),
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = stringResource(Res.string.clear),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                text = stringResource(Res.string.clear).lowercase(),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = (-0.2).sp,
+                ),
+                color = ZunePink,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
+                    .metroTilt(maxAngle = 4f)
+                    .clip(RectangleShape)
                     .clickable(onClick = onClear)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
@@ -854,7 +930,8 @@ private fun LazyListScope.recentAddonSearches(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(CircleShape)
+                    .metroTilt(maxAngle = 5f)
+                    .clip(RectangleShape)
                     .clickable { onRemove(term) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -894,8 +971,8 @@ private fun RecentSearchEntityRow(
                 contentDescription = null,
                 modifier = Modifier
                     .size(52.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .thumbnailBorder(RoundedCornerShape(8.dp))
+                    .clip(RectangleShape)
+                    .thumbnailBorder(RectangleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             if (isCurrent && isPlaying) {
@@ -906,15 +983,19 @@ private fun RecentSearchEntityRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = entity.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Light,
+                    fontSize = 17.sp,
+                    letterSpacing = (-0.3).sp,
+                ),
                 color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = entity.subtitle.ifBlank { entity.entityType.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
-                style = MaterialTheme.typography.bodyMedium,
+                text = entity.subtitle.ifBlank { entity.entityType.name.lowercase(Locale.ROOT) }.lowercase(Locale.ROOT),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Light),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -943,6 +1024,7 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .metroTilt(maxAngle = 2.5f, pressScale = 0.985f)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
             .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
@@ -955,11 +1037,11 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
                 .size(52.dp)
                 .clip(
                     if (item.type == BrowseType.ARTIST) CircleShape
-                    else RoundedCornerShape(8.dp),
+                    else RectangleShape,
                 )
                 .thumbnailBorder(
                     if (item.type == BrowseType.ARTIST) CircleShape
-                    else RoundedCornerShape(8.dp),
+                    else RectangleShape,
                 )
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
@@ -967,14 +1049,18 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
         Column(Modifier.weight(1f)) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Light,
+                    fontSize = 17.sp,
+                    letterSpacing = (-0.3).sp,
+                ),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = item.subtitle.ifBlank { item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
-                style = MaterialTheme.typography.bodyMedium,
+                text = item.subtitle.ifBlank { item.type.name.lowercase(Locale.ROOT) },
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Light),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1003,10 +1089,16 @@ private fun SearchFilterTabs(filter: SearchFilter, onFilterChange: (SearchFilter
             val selected = entry == filter
             Box(
                 modifier = Modifier
+                    .metroTilt(maxAngle = 4f)
                     .clip(FILTER_PILL_SHAPE)
+                    .border(
+                        width = if (selected) 0.dp else 1.dp,
+                        color = if (selected) Color.Transparent else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                        shape = FILTER_PILL_SHAPE,
+                    )
                     .background(
-                        if (selected) MaterialTheme.colorScheme.onBackground
-                        else MaterialTheme.colorScheme.surfaceVariant,
+                        if (selected) ZunePink
+                        else Color.Transparent,
                     )
                     // Only the pill that isn't already selected has anything to
                     // report — re-tapping the current filter changes nothing, so
@@ -1015,12 +1107,15 @@ private fun SearchFilterTabs(filter: SearchFilter, onFilterChange: (SearchFilter
                         if (!selected) haptics.play(Haptic.Select)
                         onFilterChange(entry)
                     }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 Text(
-                    text = entry.label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (selected) MaterialTheme.colorScheme.background
+                    text = entry.label.lowercase(),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (selected) FontWeight.Normal else FontWeight.Light,
+                        letterSpacing = (-0.2).sp,
+                    ),
+                    color = if (selected) Color.White
                     else MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                 )
@@ -1029,5 +1124,5 @@ private fun SearchFilterTabs(filter: SearchFilter, onFilterChange: (SearchFilter
     }
 }
 
-/** Rounded, but well short of a capsule — the corner reads as a cut, not a curve. */
-private val FILTER_PILL_SHAPE = RoundedCornerShape(12.dp)
+/** Sharp Metro 0dp tile shape. */
+private val FILTER_PILL_SHAPE = RectangleShape

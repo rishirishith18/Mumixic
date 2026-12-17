@@ -95,6 +95,7 @@ import com.music.bitchord.data.listentogether.PartyActivity
 import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.data.listentogether.ServerUrlError
+import com.music.bitchord.ui.components.MetroDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -278,69 +279,47 @@ fun ListenTogetherScreen(
 
     pendingServerSwitchInvite?.let { (codeToJoin, serverToSet) ->
         val isSwitchToOfficial = serverToSet.isBlank()
-        AlertDialog(
+        MetroDialog(
             onDismissRequest = {
                 pendingServerSwitchInvite = null
                 onInviteHandled()
             },
-            title = {
-                Text(
+            eyebrow = stringResource(R.string.listen_together),
+            title = stringResource(
+                if (isSwitchToOfficial) {
+                    R.string.listen_together_official_server_dialog_title
+                } else {
+                    R.string.listen_together_custom_server_dialog_title
+                },
+            ),
+            confirmLabel = stringResource(R.string.listen_together_custom_server_switch_and_join),
+            onConfirm = {
+                val toJoin = codeToJoin
+                val toSet = serverToSet
+                pendingServerSwitchInvite = null
+                openPartyPreview(toJoin, toSet.ifBlank { null })
+                onInviteHandled()
+            },
+            dismissLabel = stringResource(R.string.cancel),
+            onDismissButton = {
+                pendingServerSwitchInvite = null
+                onInviteHandled()
+            },
+        ) {
+            Text(
+                text = if (isSwitchToOfficial) {
+                    stringResource(R.string.listen_together_official_server_dialog_message, codeToJoin)
+                } else {
                     stringResource(
-                        if (isSwitchToOfficial) {
-                            R.string.listen_together_official_server_dialog_title
-                        } else {
-                            R.string.listen_together_custom_server_dialog_title
-                        }
-                    ),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            },
-            text = {
-                Text(
-                    if (isSwitchToOfficial) {
-                        stringResource(R.string.listen_together_official_server_dialog_message, codeToJoin)
-                    } else {
-                        stringResource(
-                            R.string.listen_together_custom_server_dialog_message,
-                            serverToSet,
-                            codeToJoin,
-                        )
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val toJoin = codeToJoin
-                        val toSet = serverToSet
-                        pendingServerSwitchInvite = null
-                        // Same next step as any other invite: the confirm
-                        // sheet, not an immediate join. This dialog is only
-                        // consent to talk to a different server at all.
-                        openPartyPreview(toJoin, toSet.ifBlank { null })
-                        onInviteHandled()
-                    },
-                ) {
-                    Text(
-                        stringResource(R.string.listen_together_custom_server_switch_and_join),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
+                        R.string.listen_together_custom_server_dialog_message,
+                        serverToSet,
+                        codeToJoin,
                     )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        pendingServerSwitchInvite = null
-                        onInviteHandled()
-                    },
-                ) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surface,
-        )
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            )
+        }
     }
 
     sheet?.let { open ->
@@ -910,13 +889,9 @@ private fun InAParty(
                 title = stringResource(R.string.listen_together_host_only),
                 subtitle = stringResource(R.string.listen_together_host_only_subtitle),
                 trailing = {
-                    Switch(
+                    com.music.bitchord.ui.components.IosSwitch(
                         checked = state.hostOnlyControl,
                         onCheckedChange = onSetHostOnlyControl,
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
                     )
                 },
                 onClick = { onSetHostOnlyControl(!state.hostOnlyControl) },

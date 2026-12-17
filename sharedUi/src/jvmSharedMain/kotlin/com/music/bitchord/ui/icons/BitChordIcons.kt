@@ -426,6 +426,40 @@ object BitChordIcons {
 
     val HeartFilled: ImageVector by lazy { heart("bc_heart_filled", filled = true) }
 
+    /**
+     * Five-point star favorite glyph, matching [Heart] in weight and filled state.
+     */
+    val Star: ImageVector by lazy { star("bc_star", filled = false) }
+
+    val StarFilled: ImageVector by lazy { star("bc_star_filled", filled = true) }
+
+    private fun star(name: String, filled: Boolean): ImageVector =
+        ImageVector.Builder(
+            name = name,
+            defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = stroke,
+                strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+                fill = if (filled) stroke else null,
+            ) {
+                moveTo(12f, 2.8f)
+                lineTo(14.84f, 8.55f)
+                lineTo(21.18f, 9.47f)
+                lineTo(16.59f, 13.94f)
+                lineTo(17.67f, 20.26f)
+                lineTo(12f, 17.28f)
+                lineTo(6.33f, 20.26f)
+                lineTo(7.41f, 13.94f)
+                lineTo(2.82f, 9.47f)
+                lineTo(9.16f, 8.55f)
+                close()
+            }
+        }.build()
+
     private fun heart(name: String, filled: Boolean): ImageVector =
         ImageVector.Builder(
             name = name,

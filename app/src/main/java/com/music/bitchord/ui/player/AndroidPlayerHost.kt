@@ -79,12 +79,16 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val smartTransitionWindow get() = AppSettings.smartTransitionWindow
         override val spotifyCanvasAutoHide get() = AppSettings.spotifyCanvasAutoHide
         override val syncedLyrics get() = AppSettings.syncedLyrics
+        override val showSeekTrackLyrics get() = AppSettings.showSeekTrackLyrics
+        override val showUpNextOnNowPlaying get() = AppSettings.showUpNextOnNowPlaying
         override val translationLanguage get() = AppSettings.translationLanguage
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
         override fun setNowPlayingMode(value: NowPlayingMode) = AppSettings.setNowPlayingMode(value)
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
+        override fun setShowSeekTrackLyrics(value: Boolean) = AppSettings.setShowSeekTrackLyrics(value)
+        override fun setShowUpNextOnNowPlaying(value: Boolean) = AppSettings.setShowUpNextOnNowPlaying(value)
     }
 
     override fun cachedCanvas(song: Song): CanvasArtwork? = CanvasRepository.cached(song)

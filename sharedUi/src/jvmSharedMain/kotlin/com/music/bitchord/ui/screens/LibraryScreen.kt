@@ -3,7 +3,26 @@ package com.music.bitchord.ui.screens
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.music.bitchord.ui.theme.ZuneJumpListOverlay
+import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroTilt
+import com.music.bitchord.ui.theme.zuneJumpBucket
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -119,6 +138,7 @@ fun LibraryScreen(
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
+    var selectedFilter by rememberSaveable { mutableStateOf(LibraryFilter.ALL) }
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -133,18 +153,58 @@ fun LibraryScreen(
             if (showTitle) {
                 item {
                     Text(
-                        text = stringResource(Res.string.library).uppercase(),
-                        style = MaterialTheme.typography.displayLarge,
+                        text = stringResource(Res.string.library).lowercase(),
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 48.sp,
+                            fontWeight = FontWeight.Light,
+                            letterSpacing = (-1.2).sp,
+                        ),
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
                     )
                 }
             }
-            item(key = "replay") { replay() }
-            if (links.isNotEmpty()) {
+            item(key = "metro_library_filter") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LibraryFilter.entries.forEach { tab ->
+                        val chosen = tab == selectedFilter
+                        Box(
+                            modifier = Modifier
+                                .metroTilt(maxAngle = 3.5f)
+                                .clip(RectangleShape)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (chosen) ZunePink else MaterialTheme.colorScheme.outline,
+                                    shape = RectangleShape,
+                                )
+                                .background(if (chosen) ZunePink else MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { selectedFilter = tab }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Light,
+                                ),
+                                color = if (chosen) Color.White else MaterialTheme.colorScheme.onBackground,
+                            )
+                        }
+                    }
+                }
+            }
+            if (selectedFilter == LibraryFilter.ALL) {
+                item(key = "replay") { replay() }
+            }
+            if (links.isNotEmpty() && (selectedFilter == LibraryFilter.ALL || selectedFilter == LibraryFilter.DEVICE)) {
                 item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
             }
-            if (deviceItems.isNotEmpty()) {
+            if (deviceItems.isNotEmpty() && (selectedFilter == LibraryFilter.ALL || selectedFilter == LibraryFilter.DEVICE)) {
                 item(key = "shelf:$onDevice") {
                     val onDeviceShelf = HomeShelf(title = onDevice, items = deviceItems)
                     LibraryGridShelf(
@@ -156,16 +216,18 @@ fun LibraryScreen(
                 }
             }
             if (!signedIn) {
-                item(key = "shelf:$PLAYLISTS") {
-                    val emptyPlaylists = HomeShelf(PLAYLISTS, emptyList())
-                    PlaylistShelf(
-                        shelf = emptyPlaylists,
-                        onItemClick = onShelfItemClick,
-                        onItemLongPress = onShelfItemLongPress,
-                        onNewPlaylist = onNewPlaylist,
-                        onImportSpotifyPlaylist = onImportSpotifyPlaylist,
-                        onShowAll = { onShowAll(emptyPlaylists) },
-                    )
+                if (selectedFilter == LibraryFilter.ALL || selectedFilter == LibraryFilter.PLAYLISTS) {
+                    item(key = "shelf:$PLAYLISTS") {
+                        val emptyPlaylists = HomeShelf(PLAYLISTS, emptyList())
+                        PlaylistShelf(
+                            shelf = emptyPlaylists,
+                            onItemClick = onShelfItemClick,
+                            onItemLongPress = onShelfItemLongPress,
+                            onNewPlaylist = onNewPlaylist,
+                            onImportSpotifyPlaylist = onImportSpotifyPlaylist,
+                            onShowAll = { onShowAll(emptyPlaylists) },
+                        )
+                    }
                 }
                 item {
                     MessageState(
@@ -182,12 +244,10 @@ fun LibraryScreen(
                     MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                 }
                 is UiState.Success -> {
-                    // A fresh account has no Playlists shelf at all, and that
-                    // is exactly the account most in need of the button that
-                    // makes one — so the row is drawn either way, empty but
-                    // for the tile that creates the first playlist.
                     val shelves = state.data.shelves
-                    if (shelves.none { it.title == PLAYLISTS }) {
+                    if (shelves.none { it.title == PLAYLISTS } &&
+                        (selectedFilter == LibraryFilter.ALL || selectedFilter == LibraryFilter.PLAYLISTS)
+                    ) {
                         item(key = "shelf:$PLAYLISTS") {
                             val emptyPlaylists = HomeShelf(PLAYLISTS, emptyList())
                             PlaylistShelf(
@@ -200,7 +260,14 @@ fun LibraryScreen(
                             )
                         }
                     }
-                    shelves.forEach { shelf ->
+                    shelves.filter { shelf ->
+                        when (selectedFilter) {
+                            LibraryFilter.ALL -> true
+                            LibraryFilter.PLAYLISTS -> shelf.title == PLAYLISTS
+                            LibraryFilter.COLLECTIONS -> shelf.title != PLAYLISTS
+                            LibraryFilter.DEVICE -> false
+                        }
+                    }.forEach { shelf ->
                         item(key = "shelf:${shelf.title}") {
                             if (shelf.title == PLAYLISTS) {
                                 val pinnedFirst = shelf.pinnedFirst(pinnedPlaylists)
@@ -240,58 +307,83 @@ data class LibraryLink(val item: ShelfItem, val icon: ImageVector, val logo: Dra
  */
 @Composable
 private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
-    Column(Modifier.padding(top = 4.dp, bottom = 22.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER)
+            .padding(top = 6.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         links.forEachIndexed { index, link ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 54.dp)
-                    .clickable { onClick(link.item) }
-                    .padding(horizontal = PAGE_GUTTER),
+                    .metroTilt(maxAngle = 2.5f, pressScale = 0.985f)
+                    .clickable { onClick(link.item) },
             ) {
-                if (link.logo != null) {
-                    // A mark, not a glyph: white on dark, black on light, with
-                    // its cut-outs left clear.
-                    Icon(
-                        painter = painterResource(link.logo),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(LINK_ICON_SIZE),
-                    )
-                } else {
-                    Icon(
-                        imageVector = link.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(LINK_ICON_SIZE),
-                    )
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .background(ZunePink, RectangleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (link.logo != null) {
+                        Icon(
+                            painter = painterResource(link.logo),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = link.icon,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
-                Spacer(Modifier.width(LINK_ICON_GAP))
-                Text(
-                    text = link.item.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = link.item.title.lowercase(),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Light,
+                            letterSpacing = (-0.4).sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val sub = link.item.subtitle
+                    if (sub.isNotBlank()) {
+                        Text(
+                            text = sub,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 Icon(
                     imageVector = BitChordIcons.ChevronRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     modifier = Modifier.size(20.dp),
-                )
-            }
-            if (index < links.lastIndex) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = PAGE_GUTTER + LINK_ICON_SIZE + LINK_ICON_GAP),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outline,
                 )
             }
         }
     }
+}
+
+private enum class LibraryFilter(val label: String) {
+    ALL("all"),
+    PLAYLISTS("playlists"),
+    COLLECTIONS("albums & artists"),
+    DEVICE("on device"),
 }
 
 private val LINK_ICON_SIZE = 24.dp
@@ -365,11 +457,45 @@ internal fun LibraryGridShelf(
     val leadingCount = if (leadingCard != null) 1 else 0
     val visibleItems = shelf.items.take((LIBRARY_ROW_MAX_ITEMS - leadingCount).coerceAtLeast(0))
     Column(Modifier.padding(bottom = 26.dp)) {
-        SectionHeader(
-            title = shelf.title,
-            subtitle = shelf.subtitle,
-            onShowAll = onShowAll.takeIf { shelf.items.size + leadingCount > LIBRARY_ROW_MAX_ITEMS },
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(18.dp)
+                        .background(ZunePink),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = shelf.title.lowercase(),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = (-0.5).sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            if (shelf.items.size + leadingCount > LIBRARY_ROW_MAX_ITEMS) {
+                Text(
+                    text = "show all",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = ZunePink,
+                    modifier = Modifier
+                        .clickable(onClick = onShowAll)
+                        .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+                )
+            }
+        }
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
@@ -411,6 +537,14 @@ fun LibraryGridPage(
     // more deliberate signal than a pin and is left to reorder the whole grid,
     // pinned cards included.
     val sortedShelf = shelf.pinnedFirst(pinnedPlaylists).sortedForLibrary(librarySort)
+    var showJumpList by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val availableLetters = remember(sortedShelf.items) {
+        sortedShelf.items.mapTo(HashSet()) { zuneJumpBucket(it.title) }
+    }
+    val hasJumpList = sortedShelf.items.size >= 6
+    val leadingOffset = (if (hasJumpList) 1 else 0) + (if (onNewPlaylist != null) 1 else 0)
+
     BoxWithConstraints(modifier.fillMaxSize()) {
         val grid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
         LazyVerticalGrid(
@@ -421,6 +555,35 @@ fun LibraryGridPage(
             verticalArrangement = Arrangement.spacedBy(20.dp),
             modifier = Modifier.padding(horizontal = PAGE_GUTTER),
         ) {
+            if (hasJumpList) {
+                item(key = "jump_list_trigger", span = { GridItemSpan(grid.columns) }) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .metroTilt(maxAngle = 2.5f)
+                            .border(1.dp, MaterialTheme.colorScheme.outline, RectangleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { showJumpList = true }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "# a b c ... z",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Light,
+                                letterSpacing = 1.2.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = "jump",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal),
+                            color = ZunePink,
+                        )
+                    }
+                }
+            }
             if (onNewPlaylist != null) {
                 item(key = "leading") {
                     NewShelfCard(
@@ -442,6 +605,19 @@ fun LibraryGridPage(
                 )
             }
         }
+        ZuneJumpListOverlay(
+            visible = showJumpList,
+            availableLetters = availableLetters,
+            hintText = "tap a letter to jump",
+            onSelectLetter = { letter ->
+                showJumpList = false
+                val idx = sortedShelf.items.indexOfFirst { zuneJumpBucket(it.title) == letter }
+                if (idx >= 0) {
+                    scope.launch { gridState.animateScrollToItem(leadingOffset + idx) }
+                }
+            },
+            onDismiss = { showJumpList = false },
+        )
     }
 }
 

@@ -73,6 +73,28 @@ object YtMusicRepository {
         shelvesOf(browseId)
     }
 
+    /** Recommended music videos shelf for the Home feed. */
+    suspend fun homeMusicVideos(): Result<HomeShelf?> = call("home:music_videos") {
+        val candidates = search("trending music videos", SearchFilter.VIDEOS).getOrNull()
+            ?.filterIsInstance<SearchResult.Track>()
+            ?.map { it.song }
+            .orEmpty()
+        if (candidates.isEmpty()) return@call null
+        HomeShelf(
+            title = "Music Videos",
+            items = candidates.map { song ->
+                ShelfItem(
+                    title = song.title,
+                    subtitle = song.artist,
+                    thumbnailUrl = song.thumbnailUrl,
+                    videoId = song.videoId,
+                    browseId = null,
+                )
+            },
+            subtitle = "Recommended music videos",
+        )
+    }
+
     val HOME_SUPPLEMENT_BROWSE_IDS = listOf(
         "FEmusic_new_releases",
         "FEmusic_explore",

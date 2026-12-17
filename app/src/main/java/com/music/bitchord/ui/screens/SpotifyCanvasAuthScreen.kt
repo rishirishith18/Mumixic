@@ -141,7 +141,7 @@ private fun SpotifyCanvasSettingToggle(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(
+        com.music.bitchord.ui.components.IosSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
         )

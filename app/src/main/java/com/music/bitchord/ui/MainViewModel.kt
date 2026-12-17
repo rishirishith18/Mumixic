@@ -1663,6 +1663,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                 }
             }
+            launch {
+                runCatching {
+                    YtMusicRepository.homeMusicVideos().onSuccess { shelf ->
+                        if (isCurrentHomeLoad(identity, generation)) {
+                            shelf?.let { publishHomeShelves(listOf(it)) }
+                        }
+                    }
+                }
+            }
             YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
                 launch {
                     try {
@@ -1709,6 +1718,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Refreshes the core feed without blanking the current Play page first. */
     private suspend fun refreshHome(identity: String?) = coroutineScope {
         val recent = if (_signedIn.value) async { YtMusicRepository.homeRecentlyPlayed() } else null
+        val videos = async { YtMusicRepository.homeMusicVideos() }
         YtMusicRepository.home().onSuccess { feed ->
             if (identity != listenerKey()) return@onSuccess
             homeContinuation = feed.continuation
@@ -1719,6 +1729,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         recent?.await()?.onSuccess { shelf ->
             if (identity == listenerKey()) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+        }
+        videos.await().onSuccess { shelf ->
+            if (identity == listenerKey()) shelf?.let { publishHomeShelves(listOf(it)) }
         }
     }
 
@@ -2809,6 +2822,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             browseId == "local:downloads" ->
                 nonEmpty(Downloads.getDownloadedSongs(context)) { "No downloaded tracks" }
             browseId == CACHE_FOLDER_BROWSE_ID -> cachedSongsState()
+            browseId == com.music.bitchord.ui.screens.LIKED_SONGS_BROWSE_ID -> likedSongsState()
             browseId == "local:all" -> if (!LocalMediaRepository.hasStoragePermission(context)) {
                 UiState.Error(text(R.string.storage_required_read))
             } else {
@@ -2854,6 +2868,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun cachedSongsState(): UiState<List<Song>> {
         val songs = AudioCache.cachedSongs().map { it.song }
         return if (songs.isEmpty()) UiState.Error(text(R.string.cached_songs_empty)) else UiState.Success(songs)
+    }
+
+    /**
+     * The Liked songs folder: displays user-favorited tracks across library, local, and downloads.
+     */
+    private suspend fun likedSongsState(): UiState<List<Song>> {
+        val context = getApplication<android.app.Application>()
+        val ytlLiked = (_library.value as? UiState.Success)?.data?.likedSongs.orEmpty()
+        val likedKeys = likeStatuses.value.filterValues { it == com.music.bitchord.data.model.LikeStatus.LIKE }.keys
+        val localSongs = if (LocalMediaRepository.hasStoragePermission(context)) {
+            LocalMediaRepository.getLocalMusic(context)
+        } else emptyList()
+        val downloaded = Downloads.getDownloadedSongs(context)
+        val localLiked = (localSongs + downloaded).filter { it.videoId in likedKeys }
+        val all = (ytlLiked + localLiked).distinctBy { it.videoId }
+        return if (all.isEmpty()) UiState.Error(text(R.string.auto_empty_liked_title)) else UiState.Success(all)
     }
 
     /**

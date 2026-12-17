@@ -43,10 +43,10 @@ buildscript {
  */
 extra["bitchordVersionCode"] = (providers.gradleProperty("mumixic.versionCode").orNull?.toIntOrNull()
     ?: providers.gradleProperty("bitchord.versionCode").orNull?.toIntOrNull()
-    ?: 29)
+    ?: 32)
 extra["bitchordVersionName"] = (providers.gradleProperty("mumixic.version").orNull
     ?: providers.gradleProperty("bitchord.version").orNull
-    ?: "1.8.1")
+    ?: "2.5.0")
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",

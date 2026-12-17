@@ -169,39 +169,11 @@ fun FullArtworkBlurBackdrop(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha },
             )
-            // A restrained mirror below the main image gives the backdrop the
-            // reflected album color seen in the player artwork treatment.
-            Image(
-                painter = painter,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.38f)
-                    .graphicsLayer { scaleY = -1f; alpha = 0.18f }
-                    .blur(18.dp),
-            )
-            Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.38f)) {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.75f),
-                    ),
-                )
-            }
         }
 
-        // Lyrics and queue are dense white foregrounds. Preserve the cover's
-        // colour and layout, but keep bright sleeves from lowering contrast.
+        // Seamless dimmed backdrop for clean contrast
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.22f),
-                    0.55f to Color.Black.copy(alpha = 0.34f),
-                    1f to Color.Black.copy(alpha = 0.48f),
-                ),
-            )
+            drawRect(color = Color.Black.copy(alpha = 0.60f))
         }
     }
 }
@@ -416,18 +388,8 @@ fun ArtworkMeshBackdrop(
         // draw lambda invalidates the drawing and leaves composition out of it.
         incoming?.let { drawMesh(it, seamY, alpha = fade.value) }
 
-        // Enough of a scrim to keep white text off a bright sleeve, and no
-        // more. The old backdrop needed a heavier one because it lightened
-        // every colour it drew to a fixed band; these are the sleeve's own,
-        // and a sleeve that ends dark should leave a dark screen.
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.Black.copy(alpha = 0.06f),
-                    Color.Black.copy(alpha = 0.30f),
-                ),
-            ),
-        )
+        // Seamless uniform wash without bottom darkening separation
+        drawRect(color = Color.Black.copy(alpha = 0.08f))
     }
 }
 

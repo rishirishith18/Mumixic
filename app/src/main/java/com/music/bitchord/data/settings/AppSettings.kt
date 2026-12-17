@@ -1,7 +1,7 @@
 package com.music.bitchord.data.settings
 
 import com.music.bitchord.data.webdav.update
-import android.content.Context
+import android.content.Context 
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.Network
@@ -361,7 +361,10 @@ object AppSettings {
     /** Opacity and brightness visibility fraction (0.1 to 1.0) for the custom wallpaper. */
     val customBackgroundBrightness = MutableStateFlow(0.75f)
     /** Active application font family style. */
-    val appFont = MutableStateFlow(AppFont.SF_PRO)
+    val appFont = MutableStateFlow(AppFont.SANS_SERIF)
+    /** Whether to use bold weights across the app typography. */
+    val boldTypography = MutableStateFlow(false)
+    val metroAccentArgb = MutableStateFlow(0xFFEA3B8DL)
 
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
@@ -403,7 +406,7 @@ object AppSettings {
     /** Hides the "Playing from" / "Played by" caption at the top of the main player. */
     val hideSongStatus = MutableStateFlow(false)
 
-    val showQueueHistory = MutableStateFlow(false)
+    val showQueueHistory = MutableStateFlow(true)
 
     /** Swiping a song row plays it next instead of adding it to the end of the queue. */
     val swipeToPlayNext = MutableStateFlow(false)
@@ -426,6 +429,9 @@ object AppSettings {
 
     /** Real backdrop-sampled glass (blur, lens refraction) on the floating nav bar, Android 12+ only. */
     val liquidGlass = MutableStateFlow(false)
+
+    /** Whether the floating bottom navbar and miniplayer dock is shown. */
+    val showNavBarDock = MutableStateFlow(true)
 
     /** Blurs unfocused lyric lines, keeping the active line sharp. */
     val lyricsBlur = MutableStateFlow(true)
@@ -495,7 +501,7 @@ object AppSettings {
      * way — see the hero notes in
      * [NowPlayingScreen][com.music.bitchord.ui.player.NowPlayingScreen].
      */
-    val fullBleedArtwork = MutableStateFlow(true)
+    val fullBleedArtwork = MutableStateFlow(false)
 
     /**
      * Puts v1.5's backdrop back on the player: four quantised blobs drifting
@@ -526,6 +532,8 @@ object AppSettings {
      * a switch, and [lyricsSources] narrows which of them get asked.
      */
     val syncedLyrics = MutableStateFlow(true)
+    val showSeekTrackLyrics = MutableStateFlow(false)
+    val showUpNextOnNowPlaying = MutableStateFlow(true)
 
     /** The databases [syncedLyrics] may ask. Empty is the same as off. */
     val lyricsSources = MutableStateFlow(LyricsSource.offered.toSet())
@@ -876,8 +884,11 @@ object AppSettings {
         customBackgroundUri.value = prefs.getString(KEY_CUSTOM_BACKGROUND_URI, null)
         customBackgroundBrightness.value = prefs.getFloat(KEY_CUSTOM_BACKGROUND_BRIGHTNESS, 0.75f)
         appFont.value = runCatching {
-            AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.SF_PRO.name)
-        }.getOrDefault(AppFont.SF_PRO)
+            AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.SANS_SERIF.name)
+        }.getOrDefault(AppFont.SANS_SERIF)
+        boldTypography.value = prefs.getBoolean(KEY_BOLD_TYPOGRAPHY, false)
+        metroAccentArgb.value = prefs.getLong(KEY_METRO_ACCENT_ARGB, 0xFFEA3B8DL)
+        com.music.bitchord.ui.theme.metroAccentState.value = androidx.compose.ui.graphics.Color(metroAccentArgb.value)
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
@@ -892,13 +903,14 @@ object AppSettings {
         hideVolumeBar.value = prefs.getBoolean(KEY_HIDE_VOLUME_BAR, false)
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         hideSongStatus.value = prefs.getBoolean(KEY_HIDE_SONG_STATUS, false)
-        showQueueHistory.value = prefs.getBoolean(KEY_SHOW_QUEUE_HISTORY, false)
+        showQueueHistory.value = prefs.getBoolean(KEY_SHOW_QUEUE_HISTORY, true)
         swipeToPlayNext.value = prefs.getBoolean(KEY_SWIPE_TO_PLAY_NEXT, false)
         dontRepeatSuggestions.value = prefs.getBoolean(KEY_DONT_REPEAT_SUGGESTIONS, false)
         preferMusicOnly.value = prefs.getBoolean(KEY_PREFER_MUSIC_ONLY, false)
         smartVersionAlignment.value = prefs.getBoolean(KEY_SMART_VERSION_ALIGNMENT, true)
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
+        showNavBarDock.value = prefs.getBoolean(KEY_SHOW_NAVBAR_DOCK, true)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
@@ -913,7 +925,7 @@ object AppSettings {
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
         signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, false)
         signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, "").orEmpty())
-        fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
+        fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, false)
         legacyMeshGradient.value = prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)
         lastPlayerScreen.value = runCatching {
             LastPlayerScreen.valueOf(
@@ -924,6 +936,8 @@ object AppSettings {
             NowPlayingMode.valueOf(prefs.getString(KEY_NOW_PLAYING_MODE, null) ?: NowPlayingMode.CURRENT.name)
         }.getOrDefault(NowPlayingMode.CURRENT)
         syncedLyrics.value = prefs.getBoolean(KEY_SYNCED_LYRICS, true)
+        showSeekTrackLyrics.value = prefs.getBoolean(KEY_SHOW_SEEK_TRACK_LYRICS, false)
+        showUpNextOnNowPlaying.value = prefs.getBoolean(KEY_SHOW_UP_NEXT_ON_NOW_PLAYING, true)
         lyricsSources.value = readLyricsSources()
         lyricsSourceOrder.value = readLyricsSourceOrder()
         prioritizeSyllableSync.value = prefs.getBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, false)
@@ -1268,6 +1282,17 @@ object AppSettings {
         prefs.edit().putString(KEY_APP_FONT, value.name).apply()
     }
 
+    fun setBoldTypography(value: Boolean) {
+        boldTypography.value = value
+        prefs.edit().putBoolean(KEY_BOLD_TYPOGRAPHY, value).apply()
+    }
+
+    fun setMetroAccentArgb(argb: Long) {
+        metroAccentArgb.value = argb
+        com.music.bitchord.ui.theme.metroAccentState.value = androidx.compose.ui.graphics.Color(argb)
+        prefs.edit().putLong(KEY_METRO_ACCENT_ARGB, argb).apply()
+    }
+
     fun setReduceAnimation(value: Boolean) {
         reduceAnimation.value = value
         if (value) highPerformanceMode.value = false
@@ -1339,6 +1364,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LIQUID_GLASS, value).apply()
     }
 
+    fun setShowNavBarDock(value: Boolean) {
+        showNavBarDock.value = value
+        prefs.edit().putBoolean(KEY_SHOW_NAVBAR_DOCK, value).apply()
+    }
+
     fun setHighPerformanceMode(value: Boolean) {
         highPerformanceMode.value = value
         if (value) {
@@ -1380,6 +1410,16 @@ object AppSettings {
     fun setSyncedLyrics(value: Boolean) {
         syncedLyrics.value = value
         prefs.edit().putBoolean(KEY_SYNCED_LYRICS, value).apply()
+    }
+
+    fun setShowSeekTrackLyrics(value: Boolean) {
+        showSeekTrackLyrics.value = value
+        prefs.edit().putBoolean(KEY_SHOW_SEEK_TRACK_LYRICS, value).apply()
+    }
+
+    fun setShowUpNextOnNowPlaying(value: Boolean) {
+        showUpNextOnNowPlaying.value = value
+        prefs.edit().putBoolean(KEY_SHOW_UP_NEXT_ON_NOW_PLAYING, value).apply()
     }
 
     fun setLyricsSources(value: Set<LyricsSource>) {
@@ -2021,7 +2061,7 @@ object AppSettings {
         KEY_LAST_VERSION_CODE,
     )
 
-    const val DEFAULT_CACHE_LIMIT_BYTES = 512L * 1024 * 1024
+    const val DEFAULT_CACHE_LIMIT_BYTES = 128L * 1024 * 1024
     const val MAX_CACHE_LIMIT_BYTES = 10L * 1024 * 1024 * 1024
 
     /** The cache limit with no ceiling: only free storage bounds it. */
@@ -2093,6 +2133,7 @@ object AppSettings {
     private const val KEY_SMART_VERSION_ALIGNMENT = "smart_version_alignment"
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
+    private const val KEY_SHOW_NAVBAR_DOCK = "show_navbar_dock"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
@@ -2103,10 +2144,14 @@ object AppSettings {
     private const val KEY_SIGNATURE_API_ENABLED = "signature_api_enabled"
     private const val KEY_SIGNATURE_API_URL = "signature_api_url"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
+    private const val KEY_SHOW_UP_NEXT_ON_NOW_PLAYING = "show_up_next_on_now_playing"
+    private const val KEY_METRO_ACCENT_ARGB = "metro_accent_argb"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"
     private const val KEY_NOW_PLAYING_MODE = "now_playing_mode"
     private const val KEY_SYNCED_LYRICS = "synced_lyrics"
+    private const val KEY_SHOW_SEEK_TRACK_LYRICS = "show_seek_track_lyrics"
+    private const val KEY_BOLD_TYPOGRAPHY = "bold_typography"
     private const val KEY_LYRICS_SOURCES = "lyrics_sources"
     private const val KEY_LYRICS_SOURCES_SEEN = "lyrics_sources_seen"
     private const val KEY_LYRICS_SOURCE_ORDER = "lyrics_source_order"

@@ -89,6 +89,18 @@ object CanvasRepository {
         val key = cacheKey("song|${song.videoId}", spotifyFirst)
 
         return resolve(key, album != null) {
+            if (song.isVideo) {
+                val streamUrl = com.music.bitchord.data.innertube.StreamResolver.resolveVideoStreamUrl(song.videoId)
+                if (streamUrl != null) {
+                    return@resolve CanvasArtwork(
+                        url = streamUrl,
+                        title = title,
+                        artist = artist,
+                        album = album,
+                        source = CanvasSource.OTHER,
+                    )
+                }
+            }
             if (spotifyFirst) {
                 firstHit(
                     { SpotifyCanvas.search(title, artist, album) },

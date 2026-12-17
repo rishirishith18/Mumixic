@@ -53,6 +53,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
+import com.music.bitchord.ui.theme.ZunePink
+import com.music.bitchord.ui.theme.metroTilt
 import kotlin.math.abs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -510,9 +512,10 @@ private fun SongRowContent(
             .fillMaxWidth()
             .alpha(if (unavailable) 0.45f else 1f)
             .background(activeBackground)
+            .metroTilt(enabled = !matching && !unavailable, maxAngle = 2.5f, pressScale = 0.985f)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onMore ?: onLongPress)
-            .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+            .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (trackNumber != null) {
@@ -548,8 +551,8 @@ private fun SongRowContent(
                     contentDescription = null,
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .thumbnailBorder(RoundedCornerShape(8.dp))
+                        .clip(androidx.compose.ui.graphics.RectangleShape)
+                        .thumbnailBorder(androidx.compose.ui.graphics.RectangleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 if (searchPlayingStyle && isCurrent && isPlaying) {
@@ -680,7 +683,7 @@ fun Modifier.hangIntoGutter(outset: Dp): Modifier = layout { measurable, constra
 }
 
 /** The accent a current song's title takes in lists that mark it with [SearchPlayingBars]. */
-val PlayingAccent = Color(0xFFFB4A62)
+val PlayingAccent = Color(0xFFEA3B8D)
 
 @Composable
 fun SearchPlayingBars(modifier: Modifier = Modifier) {
@@ -702,12 +705,11 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
         )
         height
     }
-    // The plate is a fixed square so only the bars move, never the box around them.
+    // The plate is a sharp Metro square so only the bars move, never the box around them.
     Box(
         modifier = modifier
             .size(24.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color.Black.copy(alpha = 0.52f)),
+            .background(Color.Black.copy(alpha = 0.65f)),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -720,8 +722,7 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
                     Modifier
                         .width(3.dp)
                         .height(14.dp * height)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color.White),
+                        .background(ZunePink),
                 )
             }
         }
@@ -807,7 +808,7 @@ fun SignInBanner(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(2.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onSignIn),
     ) {
         // A card is a few hundred dp the reader is looking straight at, which
@@ -824,13 +825,13 @@ fun SignInBanner(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
             Text(
                 text = stringResource(Res.string.sign_in_youtube_music),
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.W800,
+                fontWeight = FontWeight.Light,
                 color = Color.White,
             )
             Spacer(Modifier.height(16.dp))
             Row(
                 Modifier
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(2.dp))
                     .background(Color.White)
                     .padding(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -845,7 +846,7 @@ fun SignInBanner(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
                     text = stringResource(Res.string.sign_in_with_google),
                     style = MaterialTheme.typography.titleMedium,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.W700,
+                    fontWeight = FontWeight.Normal,
                     color = Color.Black,
                 )
             }
@@ -914,8 +915,9 @@ fun PillTextField(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(40.dp)
-            .background(container, RoundedCornerShape(11.dp))
+            .height(42.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.ui.graphics.RectangleShape)
+            .background(container, androidx.compose.ui.graphics.RectangleShape)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
